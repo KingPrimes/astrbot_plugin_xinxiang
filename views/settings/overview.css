@@ -1,0 +1,46 @@
+.overview .layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.overview .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+.overview .picker { display: grid; gap: 8px; }
+.overview .picker label { font-weight: 700; font-size: 13px; }
+.overview h2 { margin: 0; overflow-wrap: anywhere; }
+.overview h3 { margin: 17px 0 8px; font-size: 15px; }
+.overview .list { display: grid; max-height: 61vh; overflow: auto; padding: 3px; }
+.overview .result {
+  min-width: 0;
+  padding: 10px 11px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.overview .result + .result { box-shadow: inset 0 1px var(--line); }
+.overview .result:hover { background: var(--bg); }
+.overview .result[aria-current="true"] { background: var(--accent-soft); color: var(--accent); }
+.overview .result span { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); font-weight: 400; }
+.overview .detail-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.overview .detail-head .muted { margin-top: 5px; overflow-wrap: anywhere; }
+.overview #list-state, .overview #detail-state { color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.overview #detail-state { margin-top: 10px; }
+.overview [data-error] { color: var(--danger) !important; }
+.overview .metrics { margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; }
+.overview .metric { min-width: 0; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.overview .metric dt { color: var(--muted); font-size: 12px; }
+.overview .metric dd { margin: 4px 0 0; overflow-wrap: anywhere; font-size: 15px; font-weight: 700; }
+.overview .table { overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.overview table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.overview td, .overview th { text-align: start; padding: 8px 9px; white-space: nowrap; }
+.overview td { border-top: 1px solid var(--line); }
+.overview th { color: var(--muted); background: var(--bg); }
+@media (max-width: 640px) {
+  .overview .layout { grid-template-columns: minmax(0, 1fr); }
+  .overview .list { max-height: 210px; }
+}

@@ -24,7 +24,7 @@ class ChimeRepository:
                     "decision",
                     message,
                     epoch,
-                    details,
+                    {**details, "umo": message.umo},
                     logical=message.message_id or uuid4().hex,
                 )
 

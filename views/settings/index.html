@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>心象管理</title>
+    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./overview.css">
+    <script defer src="./group-picker.js"></script>
+    <script defer src="./fields.js"></script>
+    <script defer src="./app.js"></script>
+    <script defer src="./overview-details.js"></script>
+    <script defer src="./overview.js"></script>
+  </head>
+  <body>
+      <main class="main">
+        <header class="hero">
+          <h1>心象管理</h1>
+          <div id="mode" class="badge" hidden><span class="dot" aria-hidden="true"></span><span id="mode-text"></span></div>
+        </header>
+
+        <nav class="page-nav" aria-label="心象视图">
+          <button type="button" id="show-settings" aria-controls="settings-panel" aria-current="true">参数设置</button>
+          <button type="button" id="show-overview" aria-controls="overview-panel">状态概览</button>
+        </nav>
+
+        <div id="settings-panel">
+          <p id="load-state" class="notice" role="status">正在连接 AstrBot，读取配置…</p>
+          <button id="retry" class="button secondary" type="button" hidden>重试读取</button>
+
+          <form id="settings-form" hidden novalidate>
+            <nav id="sections" class="section-nav" aria-label="设置分组"></nav>
+            <section class="card" id="settings-section" aria-labelledby="section-title">
+              <div class="section-head">
+                <div>
+                  <h2 id="section-title"></h2>
+                  <p id="section-description" class="muted"></p>
+                </div>
+                <button id="restore" class="button quiet" type="button">恢复本组默认值</button>
+              </div>
+              <div id="fields" class="fields"></div>
+            </section>
+            <footer class="save-bar">
+              <div>
+                <p id="save-state" aria-live="polite"></p>
+                <p id="reload-state" class="muted" hidden>已保存的设置尚未生效，可重试应用。</p>
+              </div>
+              <div class="actions">
+                <button id="discard" class="button secondary" type="button" disabled>放弃修改</button>
+                <button id="save" class="button primary" type="submit" disabled>保存设置</button>
+              </div>
+            </footer>
+            <div id="feedback" class="notice" role="status" aria-live="polite" hidden>
+              <span id="feedback-text"></span>
+              <button id="reload" class="button secondary" type="button" hidden>读取最新设置</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="overview-panel" class="overview" hidden>
+          <nav id="tabs" class="section-nav section-nav--compact" aria-label="状态范围">
+            <button type="button" data-kind="groups" aria-controls="overview-content" aria-current="true">群聊</button>
+            <button type="button" data-kind="users" aria-controls="overview-content">用户</button>
+            <button type="button" data-kind="sessions" aria-controls="overview-content">会话</button>
+          </nav>
+          <div class="layout" id="overview-content">
+            <section class="panel picker" aria-label="选择记录">
+              <label for="search">搜索列表</label>
+              <input id="search" type="search" class="control" placeholder="搜索群名或群号" autocomplete="off">
+              <p id="list-state" role="status">正在连接 AstrBot…</p>
+              <div id="list" class="list"></div>
+            </section>
+            <section class="panel details" aria-labelledby="title">
+              <div class="detail-head">
+                <div>
+                  <h2 id="title">请选择一个群</h2>
+                  <p id="ident" class="muted"></p>
+                </div>
+                <button class="button" type="button" id="refresh" hidden>刷新</button>
+              </div>
+              <p id="detail-state" role="status">在列表中选择一条记录，查看心象的状态。</p>
+              <div id="content"></div>
+            </section>
+          </div>
+        </div>
+      </main>
+  </body>
+</html>

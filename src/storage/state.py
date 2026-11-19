@@ -38,7 +38,18 @@ class StateRepository:
             if message.at <= cutoff or (cutoff and message.synthetic):
                 return None, False
             if message.message_id:
-                if not self.store.append(db, "input", message, epoch, {}):
+                if not self.store.append(
+                    db,
+                    "input",
+                    message,
+                    epoch,
+                    {
+                        "umo": message.umo,
+                        "name": message.display_name[:120],
+                        "group_name": message.group_name,
+                        "persona": persona,
+                    },
+                ):
                     return self.snapshot(db, message, persona, epoch), False
                 self.store.affect.update_affect(
                     db, message, epoch, persona, delta, reasons

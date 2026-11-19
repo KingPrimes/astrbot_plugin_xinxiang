@@ -18,6 +18,7 @@ from sqlalchemy.pool import NullPool
 from .affect import AffectRepository
 from .chime import ChimeRepository
 from .maintenance import MaintenanceRepository
+from .overview import OverviewRepository
 from .privacy import PrivacyRepository
 from .records import RecordRepository
 from .relationship import RelationshipRepository
@@ -85,6 +86,7 @@ class Store:
         self.records = RecordRepository(self)
         self.privacy = PrivacyRepository(self)
         self.maintenance = MaintenanceRepository(self)
+        self.overview = OverviewRepository(self)
 
     async def call(self, method, *args):
         """限制排队长度。调用方取消等待时，已提交的事务仍由工作线程完成。"""

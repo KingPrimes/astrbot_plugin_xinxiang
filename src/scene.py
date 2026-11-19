@@ -23,6 +23,7 @@ class Message:
     own: bool = False
     synthetic: bool = False
     to_bot: bool = False
+    group_name: str = ""
 
 
 @dataclass(frozen=True)

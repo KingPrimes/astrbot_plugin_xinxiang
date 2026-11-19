@@ -104,6 +104,9 @@ class EventAdapter:
             own=bool(self_id and (sender == self_id or str(author_id) == self_id)),
             synthetic=not reliable,
             to_bot=bool(self_id and self_id in targets),
+            group_name=str(
+                getattr(getattr(raw, "group", None), "group_name", "") or ""
+            )[:120],
         ), bool(self_id and self_id in targets)
 
     async def _persona(self, event, cfg):

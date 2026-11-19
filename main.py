@@ -6,7 +6,9 @@ from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.provider import LLMResponse, ProviderRequest
 from astrbot.api.star import Context, Star
 
+from .src.overview_view import OverviewView
 from .src.runtime import Runtime
+from .src.settings_view import SettingsView
 
 
 class XinxiangPlugin(Star):
@@ -15,6 +17,10 @@ class XinxiangPlugin(Star):
     def __init__(self, context: Context, config: dict):
         super().__init__(context)
         self.runtime = Runtime(context, config, self.logger)
+        self.settings = SettingsView(config, self.runtime, self.logger)
+        self.settings.register(context)
+        self.overview = OverviewView(self.runtime, config)
+        self.overview.register(context)
 
     async def initialize(self):
         await self.runtime.initialize()
