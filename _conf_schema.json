@@ -1,0 +1,291 @@
+{
+  "enable": {
+    "type": "bool",
+    "description": "启用心象",
+    "default": true
+  },
+  "inject_enabled": {
+    "type": "bool",
+    "description": "注入临时状态",
+    "default": true
+  },
+  "inject_budget_chars": {
+    "type": "int",
+    "description": "注入字符预算",
+    "default": 320
+  },
+  "wake_enabled": {
+    "type": "bool",
+    "description": "启用名称唤醒",
+    "default": false
+  },
+  "wake_enabled_groups": {
+    "type": "list",
+    "description": "允许名称唤醒的群，格式 平台/group:群号",
+    "default": []
+  },
+  "wake_names": {
+    "type": "list",
+    "description": "名称及别名",
+    "default": []
+  },
+  "wake_names_from_persona_id": {
+    "type": "bool",
+    "description": "使用中文人格名称",
+    "default": true
+  },
+  "wake_match_mode": {
+    "type": "string",
+    "description": "名称匹配模式",
+    "default": "cue",
+    "options": [
+      "cue",
+      "loose"
+    ]
+  },
+  "wake_max_per_minute": {
+    "type": "int",
+    "description": "每群每分钟名称唤醒上限",
+    "default": 3
+  },
+  "chime_enabled": {
+    "type": "bool",
+    "description": "允许主动接话",
+    "default": false
+  },
+  "shadow_mode": {
+    "type": "bool",
+    "description": "影子模式，只评分",
+    "default": true
+  },
+  "chime_enabled_groups": {
+    "type": "list",
+    "description": "目标群，格式 平台/group:群号",
+    "default": []
+  },
+  "chime_calibrations": {
+    "type": "list",
+    "description": "已验收的评分版本，格式 平台/group:群号=v3.4.1@0.600",
+    "default": []
+  },
+  "chime_threshold": {
+    "type": "float",
+    "description": "初始评分阈值",
+    "default": 0.6
+  },
+  "chime_stalled_after_seconds": {
+    "type": "int",
+    "description": "接话占位告警秒数",
+    "default": 120
+  },
+  "chime_cooldown_global": {
+    "type": "int",
+    "description": "全局冷却秒数",
+    "default": 60
+  },
+  "chime_cooldown_session": {
+    "type": "int",
+    "description": "群冷却秒数",
+    "default": 20
+  },
+  "chime_cooldown_user": {
+    "type": "int",
+    "description": "用户冷却秒数",
+    "default": 120
+  },
+  "chime_budget_hour": {
+    "type": "int",
+    "description": "每群每小时额度",
+    "default": 6
+  },
+  "chime_budget_day": {
+    "type": "int",
+    "description": "每群每日额度",
+    "default": 30
+  },
+  "chime_active_hours": {
+    "type": "list",
+    "description": "可主动接话时段",
+    "default": [
+      "08:00",
+      "24:00"
+    ]
+  },
+  "chime_timezone": {
+    "type": "string",
+    "description": "配额与活跃时区",
+    "default": "Asia/Shanghai"
+  },
+  "blacklist": {
+    "type": "list",
+    "description": "主动接话黑名单",
+    "default": []
+  },
+  "graylist": {
+    "type": "list",
+    "description": "主动接话灰名单",
+    "default": []
+  },
+  "whitelist": {
+    "type": "list",
+    "description": "主动接话白名单",
+    "default": []
+  },
+  "scene_window_messages": {
+    "type": "int",
+    "description": "评分窗口采样条数",
+    "default": 12
+  },
+  "scene_buffer_size": {
+    "type": "int",
+    "description": "单窗口容量",
+    "default": 50
+  },
+  "scene_refresh_minutes": {
+    "type": "int",
+    "description": "话题刷新分钟数",
+    "default": 10
+  },
+  "scene_idle_expire_minutes": {
+    "type": "int",
+    "description": "窗口有效分钟数",
+    "default": 30
+  },
+  "affect_negative_gain": {
+    "type": "float",
+    "description": "负面情绪变化倍率",
+    "default": 1.5
+  },
+  "affect_negative_decay": {
+    "type": "float",
+    "description": "负面情绪半衰期倍率",
+    "default": 1.4
+  },
+  "affect_max_delta_per_turn": {
+    "type": "float",
+    "description": "单批情绪变化上限",
+    "default": 0.15
+  },
+  "affect_residual_turns": {
+    "type": "int",
+    "description": "余温轮数",
+    "default": 3
+  },
+  "affect_lock_turns": {
+    "type": "int",
+    "description": "情绪文案锁定轮数",
+    "default": 3
+  },
+  "affinity_default": {
+    "type": "int",
+    "description": "好感初值",
+    "default": 30
+  },
+  "affinity_gain_per_turn": {
+    "type": "float",
+    "description": "每轮好感增长上限",
+    "default": 1
+  },
+  "affinity_gain_per_day": {
+    "type": "float",
+    "description": "每日好感增长上限",
+    "default": 5
+  },
+  "affinity_half_life_days": {
+    "type": "int",
+    "description": "好感半衰期（天）",
+    "default": 30
+  },
+  "bond_half_life_days": {
+    "type": "int",
+    "description": "信任半衰期（天）",
+    "default": 60
+  },
+  "bond_gain_per_day": {
+    "type": "float",
+    "description": "每日信任增长上限",
+    "default": 2
+  },
+  "affinity_cold_start_turns": {
+    "type": "int",
+    "description": "注入前需要的完成轮数",
+    "default": 3
+  },
+  "affinity_session_offset": {
+    "type": "bool",
+    "description": "启用会话偏移",
+    "default": true
+  },
+  "affinity_session_offset_limit": {
+    "type": "int",
+    "description": "会话偏移上限",
+    "default": 15
+  },
+  "memory_provider": {
+    "type": "string",
+    "description": "本地记忆模式",
+    "default": "auto",
+    "options": [
+      "auto",
+      "livingmemory",
+      "builtin"
+    ]
+  },
+  "memory_read_timeout_ms": {
+    "type": "int",
+    "description": "本地事实读取等待毫秒数",
+    "default": 50
+  },
+  "memory_fact_ttl_days": {
+    "type": "int",
+    "description": "MiniMemory 在线天数",
+    "default": 30
+  },
+  "memory_max_db_mb": {
+    "type": "int",
+    "description": "MiniMemory 在线容量上限（MiB）",
+    "default": 50
+  },
+  "affect_baseline": {
+    "type": "object",
+    "description": "情绪基线",
+    "items": {
+      "valence": {
+        "type": "float",
+        "description": "valence",
+        "default": 0.15
+      },
+      "arousal": {
+        "type": "float",
+        "description": "arousal",
+        "default": 0.45
+      },
+      "patience": {
+        "type": "float",
+        "description": "patience",
+        "default": 0.6
+      }
+    }
+  },
+  "affect_half_life": {
+    "type": "object",
+    "description": "情绪半衰期（小时）",
+    "items": {
+      "valence": {
+        "type": "float",
+        "description": "valence",
+        "default": 2
+      },
+      "arousal": {
+        "type": "float",
+        "description": "arousal",
+        "default": 3
+      },
+      "patience": {
+        "type": "float",
+        "description": "patience",
+        "default": 1
+      }
+    }
+  }
+}

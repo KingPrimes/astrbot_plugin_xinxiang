@@ -1,0 +1,11 @@
+/.venv/
+/.uv-cache/
+/.astrbot-local/
+/data/
+/tests/
+/plan/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
