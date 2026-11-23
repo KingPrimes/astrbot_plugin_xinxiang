@@ -162,12 +162,8 @@ class EventAdapter:
             candidate |= {message.subject, f"{message.platform}/{message.subject}"}
         return any(item in candidate for item in choices if isinstance(item, str))
 
-    def _wake(self, message, persona, rows):
-        """解析候选名称，并使用群内最近记录限制同名误唤醒和重复回调。"""
-        if not self.runtime.options["wake_enabled"] or not self._listed(
-            "wake_enabled_groups", message
-        ):
-            return False
+    def _wake_names(self, persona):
+        """复用显式别名及已解析的人格名称，不读取人格提示词。"""
         names = [
             text
             for text in self.runtime.options.get("wake_names", [])
@@ -179,6 +175,15 @@ class EventAdapter:
             and self.runtime.options.get("wake_names_from_persona_id", True)
         ):
             names.append(persona)
+        return names
+
+    def _wake(self, message, persona, rows):
+        """解析候选名称，并使用群内最近记录限制同名误唤醒和重复回调。"""
+        if not self.runtime.options["wake_enabled"] or not self._listed(
+            "wake_enabled_groups", message
+        ):
+            return False
+        names = self._wake_names(persona)
         people = {normalize_text(row.display_name) for row in rows if not row.own}
         people |= {normalize_text(message.display_name)}
         busy_names = {
@@ -193,6 +198,10 @@ class EventAdapter:
             self.runtime.options.get("wake_match_mode") == "loose",
         ):
             return False
+        return self._accept_wake(message)
+
+    def _accept_wake(self, message):
+        """名称规则与模型判断共享每群速率及消息去重约束。"""
         key = message.platform, message.session
         limit = self.runtime.wakes[key]
         now = time()

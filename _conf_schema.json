@@ -36,12 +36,36 @@
   },
   "wake_match_mode": {
     "type": "string",
-    "description": "名称匹配模式",
+    "description": "名称回应判断方式",
     "default": "cue",
     "options": [
       "cue",
-      "loose"
+      "loose",
+      "llm",
+      "provider",
+      "decision"
     ]
+  },
+  "wake_chat_provider_id": {
+    "type": "string",
+    "description": "指定判断聊天模型",
+    "default": "",
+    "_special": "select_provider"
+  },
+  "wake_decision_provider_id": {
+    "type": "string",
+    "description": "专用决策模型",
+    "default": ""
+  },
+  "wake_decision_threshold": {
+    "type": "float",
+    "description": "专用决策模型回应概率阈值",
+    "default": 0.5
+  },
+  "wake_judge_timeout_seconds": {
+    "type": "int",
+    "description": "模型判断等待上限（秒）",
+    "default": 10
   },
   "wake_max_per_minute": {
     "type": "int",

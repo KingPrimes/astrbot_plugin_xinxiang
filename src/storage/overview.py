@@ -184,6 +184,7 @@ class OverviewRepository:
                                 "reason",
                                 "execution",
                                 "source",
+                                "judge_provider",
                                 "host_processed",
                             )
                         },

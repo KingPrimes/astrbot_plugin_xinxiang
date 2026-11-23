@@ -1,5 +1,9 @@
 """在同一事务中读取状态快照，或登记新消息及其状态变更。"""
 
+from sqlalchemy import select
+
+from .schema import records
+
 
 class StateRepository:
     def __init__(self, store):
@@ -29,6 +33,26 @@ class StateRepository:
                 self.snapshot(db, message, persona, epoch)
                 if message.at > cutoff
                 else None
+            )
+
+    def has_input(self, message):
+        """名称判断前排除已登记的重复投递，归档和软删除不撤销消息去重。"""
+        if not message.message_id:
+            return False
+        c = records.c
+        with self.store.connection(writing=False) as db:
+            return (
+                db.scalar(
+                    select(c.id)
+                    .where(
+                        c.kind == "input",
+                        c.platform == message.platform,
+                        c.session == message.session,
+                        c.msg == message.message_id,
+                    )
+                    .limit(1)
+                )
+                is not None
             )
 
     def observe(self, message, persona, delta, reasons, mini):

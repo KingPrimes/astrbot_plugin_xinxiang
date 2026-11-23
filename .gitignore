@@ -2,8 +2,10 @@
 /.uv-cache/
 /.astrbot-local/
 /data/
-/tests/
 /plan/
+/tests/astrbot_plugin_xinxiang/
+/tests/astrbot_plugin_livingmemory/
+/.pytest-*-tmp/
 __pycache__/
 *.py[cod]
 .pytest_cache/

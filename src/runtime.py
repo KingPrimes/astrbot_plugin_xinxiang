@@ -17,6 +17,7 @@ from .routing import RoutingService
 from .rules import time_window
 from .scene import Windows
 from .storage import Store
+from .wake import WakeService
 
 
 class Runtime:
@@ -57,6 +58,7 @@ class Runtime:
         self.degraded = None
         self.started_at = time()
         self.adapter = EventAdapter(self)
+        self.wake = WakeService(self)
         self.incoming = InboundService(self)
         self.routing = RoutingService(self)
         self.requests = RequestService(self)

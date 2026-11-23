@@ -10,6 +10,7 @@ from astrbot.api.web import error_response, json_response, request
 from astrbot.core import DEMO_MODE
 
 from .rules import RULE_VERSION
+from .provider_catalog import model_options
 from .settings_fields import GROUPS, HINTS, LABELS, LIMITS, OPTIONS
 from .settings_validation import validate_settings
 
@@ -46,6 +47,10 @@ def _present(spec, path):
         ]
     if path in LIMITS:
         result["min"], result["max"] = LIMITS[path]
+    if path in {"wake_chat_provider_id", "wake_decision_provider_id"}:
+        result["providerPicker"] = (
+            "decision" if path == "wake_decision_provider_id" else "chat"
+        )
     return result
 
 
@@ -144,10 +149,31 @@ class SettingsView:
         }
 
     async def get(self):
+        values = self._values(self.config)
+        groups = deepcopy(self.groups)
+        for group in groups:
+            for field in group["fields"]:
+                if "providerPicker" not in field:
+                    continue
+                try:
+                    options = model_options(
+                        self.runtime.context, field["providerPicker"]
+                    )
+                except (AttributeError, ValueError, RuntimeError):
+                    self.logger.debug(
+                        "Xinxiang model catalog unavailable", exc_info=True
+                    )
+                    options = [{"value": "", "label": "模型列表暂不可用"}]
+                selected = values[field["key"]]
+                if selected and all(item["value"] != selected for item in options):
+                    options.append(
+                        {"value": selected, "label": f"{selected}（当前未加载）"}
+                    )
+                field["options"] = options
         return json_response(
             {
-                **self._summary(self._values(self.config)),
-                "groups": self.groups,
+                **self._summary(values),
+                "groups": groups,
                 "readOnly": DEMO_MODE
                 or not callable(getattr(self.config, "save_config_async", None)),
             }

@@ -139,7 +139,12 @@ class RequestService:
             inbound.candidate
             and not inbound.direct
             and not event.get_extra("xinxiang_attempt")
-        ):
+        ) or event.get_extra("xinxiang_source") in {
+            "name",
+            "name_llm",
+            "name_provider",
+            "name_decision",
+        }:
             try:
                 await self.runtime.store.call(
                     self.runtime.store.chime.decision_outcome,

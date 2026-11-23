@@ -13,6 +13,7 @@ CALIBRATION = re.compile(
     r"[^/\s=]+/group:[^/\s=]+=[0-9A-Za-z._-]+@(?:0\.[0-9]{3}|1\.000)"
 )
 GROUP_LISTS = {"wake_enabled_groups", "chime_enabled_groups", "whitelist"}
+OPTIONAL_PROVIDER_IDS = {"wake_chat_provider_id", "wake_decision_provider_id"}
 
 
 def validate_field(path, spec, value, errors):
@@ -45,7 +46,13 @@ def validate_field(path, spec, value, errors):
         )
     else:
         valid = (
-            isinstance(value, str) and 0 < len(value) <= 180 and value.strip() == value
+            isinstance(value, str)
+            and (
+                0 <= len(value) <= 180
+                if path in OPTIONAL_PROVIDER_IDS
+                else 0 < len(value) <= 180
+            )
+            and value.strip() == value
         )
     if not valid:
         errors[path] = f"「{label}」的格式不正确。"
@@ -87,8 +94,14 @@ def validate_settings(schema, changes, current):
             errors[key] = "未声明的配置项。"
             continue
         validate_field(key, schema[key], value, errors)
+    candidate = current | changes
     if not errors and {"scene_window_messages", "scene_buffer_size"} & changes.keys():
-        candidate = current | changes
         if candidate["scene_window_messages"] > candidate["scene_buffer_size"]:
             errors["scene_window_messages"] = "评分采样条数不能大于窗口容量。"
+    if not errors and {"wake_match_mode", "wake_chat_provider_id"} & changes.keys():
+        if (
+            candidate["wake_match_mode"] == "provider"
+            and not candidate["wake_chat_provider_id"]
+        ):
+            errors["wake_chat_provider_id"] = "请选择用于判断的聊天模型。"
     return errors

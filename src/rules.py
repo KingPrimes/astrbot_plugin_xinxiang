@@ -55,8 +55,8 @@ def jaccard(left, right):
     return len(a & b) / len(a | b) if a or b else 0.0
 
 
-def called_name(text, names, known_people, loose=False):
-    """先去除链接与代码，再区分呼语、同名成员和普通文本。"""
+def _name_matches(text, names):
+    """只在可见文本中查找名字，并保留英文与单字名称的边界约束。"""
     text = normalize_text(
         re.sub(r"```.*?```|`[^`]*`|https?://\S+", "", text, flags=re.S)
     )
@@ -70,16 +70,27 @@ def called_name(text, names, known_people, loose=False):
             )
             if (name.isascii() or len(name) == 1) and not bounded:
                 continue
-            if loose and len(name) >= 2 and name not in known_people:
-                return True
-            if (
-                not before or before.rstrip().endswith(("。", "！", "!", "？", "?"))
-            ) and (not after or after[0] in " ,，、。!！?？:：啊呀呢嘛你"):
-                return True
-            if after and after[0] in ",，、!！?？:：啊呀呢嘛":
-                return True
-            if name not in known_people and not before and ("你" in after[:10]):
-                return True
+            yield name, before, after
+
+
+def mentioned_names(text, names):
+    """返回实际提到的名称，普通叙述中的中文名字也交给模型判断。"""
+    return tuple(dict.fromkeys(name for name, _, _ in _name_matches(text, names)))
+
+
+def called_name(text, names, known_people, loose=False):
+    """先去除链接与代码，再区分呼语、同名成员和普通文本。"""
+    for name, before, after in _name_matches(text, names):
+        if loose and len(name) >= 2 and name not in known_people:
+            return True
+        if (not before or before.rstrip().endswith(("。", "！", "!", "？", "?"))) and (
+            not after or after[0] in " ,，、。!！?？:：啊呀呢嘛你"
+        ):
+            return True
+        if after and after[0] in ",，、!！?？:：啊呀呢嘛":
+            return True
+        if name not in known_people and not before and ("你" in after[:10]):
+            return True
     return False
 
 

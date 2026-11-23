@@ -8,27 +8,41 @@ from astrbot.api.event import AstrMessageEvent
 from .models import Inbound
 from .rules import FACT, HOSTILE, RULE_VERSION, THANKS, jaccard, score
 from .scene import Scene
+from .wake import WakeDecision
 
 
 class InboundService:
     def __init__(self, runtime):
         self.runtime = runtime
+        self.processing = set()
 
     async def before_native(self, event: AstrMessageEvent):
         """用当前消息写入前的群窗口评分，随后才把它加入群窗口和注入窗口。"""
         if self.runtime.store is None or event in self.runtime.inbound:
             return
+        processing_key = None
         try:
             message, mentions_bot = self.runtime.adapter._message(event)
             if not message.platform or (
                 not message.group and not event.is_private_chat()
             ):
                 return
+            if message.message_id:
+                key = message.platform, message.session, message.message_id
+                if key in self.processing:
+                    return
+                self.processing.add(key)
+                processing_key = key
             group_key = (message.platform, message.session)
             rows = (
                 self.runtime.groups.records(group_key, message.at)
                 if message.group
                 else ()
+            )
+            scene = (
+                self.runtime.groups.scene(group_key, message.at, message)
+                if message.group
+                else Scene()
             )
             if message.own:
                 if message.group and message.text:
@@ -42,14 +56,20 @@ class InboundService:
                 self.runtime.coverage[group_key] = time()
             cfg = self.runtime.adapter._host_config(event)
             persona = await self.runtime.adapter._persona(event, cfg)
-            wake = (
+            wake_decision = WakeDecision()
+            if (
                 message.group
                 and not direct
                 and not command
                 and not message.target
                 and not event.is_stopped()
-                and self.runtime.adapter._wake(message, persona, rows)
-            )
+            ):
+                wake_decision = await self.runtime.wake.decide(
+                    event, message, persona, rows, cfg
+                )
+            if wake_decision.skip_input:
+                return
+            wake = wake_decision.wake
             direct = direct or wake
             if command or event.is_stopped():
                 if message.group and self.runtime.adapter._listed(
@@ -67,11 +87,6 @@ class InboundService:
                         },
                     )
                 return
-            scene = (
-                self.runtime.groups.scene(group_key, message.at, message)
-                if message.group
-                else Scene()
-            )
             delta, reasons = [0.0, 0.0, 0.0], []
             if direct and HOSTILE.search(message.text):
                 delta = [-0.08, 0.08, -0.08]
@@ -135,7 +150,7 @@ class InboundService:
                 return
             if wake:
                 event.is_at_or_wake_command = True
-                event.set_extra("xinxiang_source", "name")
+                event.set_extra("xinxiang_source", wake_decision.source)
             if message.group:
                 self.runtime.groups.add(group_key, message)
             self.runtime.prompts.add((message.platform, message.umo), message)
@@ -152,10 +167,13 @@ class InboundService:
             target = message.group and self.runtime.adapter._listed(
                 "chime_enabled_groups", message
             )
-            reason, value, factors = "not_target", None, {}
+            reason, value, factors = wake_decision.reason or "not_target", None, {}
             if target:
                 if direct:
-                    reason = "name" if wake else "host_wake"
+                    reason = wake_decision.reason or ("name" if wake else "host_wake")
+                elif wake_decision.reason:
+                    # 名称判断已决定不触发，评分路径不覆盖这个结果。
+                    reason = wake_decision.reason
                 elif not message.text:
                     reason = "empty_message"
                 else:
@@ -176,7 +194,7 @@ class InboundService:
                 reason,
                 collaborative,
             )
-            if target or wake:
+            if target or wake or wake_decision.reason:
                 await self.runtime.store.call(
                     self.runtime.store.chime.decision,
                     message,
@@ -185,9 +203,10 @@ class InboundService:
                         "reason": reason,
                         "score": value,
                         "factors": factors,
+                        "judge_provider": wake_decision.provider_id,
                         "coverage": "ready" if scene.ready else "warmup",
-                        "source": "name"
-                        if wake
+                        "source": wake_decision.source
+                        if wake or wake_decision.reason
                         else "shadow"
                         if self.runtime.options["shadow_mode"]
                         else "score",
@@ -204,3 +223,6 @@ class InboundService:
             self.runtime.logger.warning(
                 "Xinxiang input skipped: %s", type(exc).__name__
             )
+        finally:
+            if processing_key is not None:
+                self.processing.discard(processing_key)

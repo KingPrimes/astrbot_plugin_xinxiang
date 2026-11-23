@@ -50,6 +50,11 @@ function edit(path, value) {
   const [key, child] = path.split(".");
   if (child) draft[key][child] = value;
   else draft[key] = value;
+  if (key === "wake_match_mode") {
+    render();
+    document.getElementById(key)?.focus();
+    return;
+  }
   refreshActions();
 }
 
@@ -70,7 +75,13 @@ function render() {
   }));
   ui["section-title"].textContent = group.label;
   ui["section-description"].textContent = group.description;
-  ui.fields.replaceChildren(...group.fields.map(
+  const fields = group.fields.filter(({ key }) => {
+    if (key === "wake_chat_provider_id") return draft.wake_match_mode === "provider";
+    if (key === "wake_decision_provider_id" || key === "wake_decision_threshold") return draft.wake_match_mode === "decision";
+    if (key === "wake_judge_timeout_seconds") return ["llm", "provider", "decision"].includes(draft.wake_match_mode);
+    return true;
+  });
+  ui.fields.replaceChildren(...fields.map(
     (field) => fieldElement(field, draft[field.key], edit, errors, readOnly || busy),
   ));
   if (group.id === "chime") {

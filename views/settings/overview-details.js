@@ -10,6 +10,12 @@
     budget_hour: "小时额度用尽", budget_day: "每日额度用尽", occupied: "群接话占位中",
     provider_disabled: "宿主模型已关闭", blocked: "命中排除名单", not_whitelisted: "不在白名单",
     empty_message: "消息为空", off_hours: "不在活跃时段", score: "主动接话", shadow: "影子试算",
+    name: "本地名称唤醒", name_llm: "当前会话模型判断", name_llm_reply: "模型建议回应",
+    name_provider: "指定聊天模型判断", name_decision: "专用决策模型判断",
+    name_provider_not_selected: "未选择判断聊天模型",
+    name_llm_skip: "模型建议不回应", name_llm_timeout: "名称判断超时",
+    name_llm_unavailable: "名称判断模型不可用", name_llm_invalid: "名称判断结果无效",
+    name_provider_disabled: "宿主模型已关闭", name_rate_limited: "名称判断或唤醒次数已达上限",
     reserved: "已预留", started: "生成中", completed: "生成完成", failed: "失败",
     unknown: "未知", not_observed: "尚无反馈",
   };
@@ -78,9 +84,10 @@
         ["活跃度", data.affect?.[1]], ["耐心", data.affect?.[2]],
       ]));
     }
-    table(target, "最近接话判定", ["时间", "来源", "分数", "原因", "执行"],
+    table(target, "最近接话判定", ["时间", "来源", "判断模型", "分数", "原因", "执行"],
       data.decisions?.map((item) => [
-        localTime(item.at), label(item.source), item.score?.toFixed(3),
+        localTime(item.at), label(item.source), item.judge_provider ||
+          (item.source === "name_decision" ? "宿主默认决策模型" : "—"), item.score?.toFixed(3),
         label(item.reason), item.host_processed ? "宿主已接手" : label(item.execution),
       ]));
     table(target, "最近接话尝试", ["时间", "状态", "平台送达", "排队情况"],
