@@ -8,11 +8,29 @@ from zoneinfo import ZoneInfo
 RULE_VERSION = "v3.4.1"
 TIERS = ("陌生", "眼熟", "熟", "亲近", "自己人")
 BASELINE = (0.15, 0.45, 0.60)
+EVENT_SENDER = "qq_notice_response:"
+EVENT_LABEL = "QQ 平台事件"
+EVENT_BODY = "[QQ 平台事件|"
+NOTICE_POST_TYPES = frozenset(("notice", "request", "meta_event"))
 THANKS = re.compile("谢谢|感谢|辛苦了|帮大忙|做得好|厉害|真棒")
 HOSTILE = re.compile("闭嘴|滚开|废物|蠢货|讨厌你|别再回复|别跟我说话")
 REFUSAL = re.compile("讨厌你|别再回复|别跟我说话")
 QUESTION = re.compile(r"[？?]|有没有|怎么|为什么|谁知道|能不能|请问")
 FACT = re.compile(r"^我(叫|喜欢|不喜欢)([^。！？!?\r\n]{1,25})[。！!]?$")
+
+
+def is_platform_event(raw, sender, nickname, text, parts):
+    """识别被宿主或插件包装成消息的平台通知，避免为通知字段建立主体。"""
+    if str(sender).startswith(EVENT_SENDER):
+        return True
+    if EVENT_LABEL in (nickname, text) or text.startswith(EVENT_BODY):
+        return True
+    if not parts and not text:
+        return True
+    return (
+        isinstance(raw, dict)
+        and str(raw.get("post_type") or "message") in NOTICE_POST_TYPES
+    )
 
 
 def clamp(value, minimum=0.0, maximum=1.0):

@@ -4,11 +4,11 @@ import asyncio
 from datetime import datetime
 from time import time
 
-from astrbot.api.message_components import At, Face, Plain, Reply
+from astrbot.api.message_components import At, Face, Plain, Poke, Reply
 from astrbot.core.star.filter.command import CommandFilter
 from astrbot.core.star.filter.command_group import CommandGroupFilter
 
-from .rules import called_name, normalize_text
+from .rules import called_name, is_platform_event, normalize_text
 from .scene import Message
 
 
@@ -24,7 +24,7 @@ class EventAdapter:
 
     @staticmethod
     def _message(event):
-        """区分平台内真实群与宿主会话，并记录消息时间能否作为删除边界的证据。"""
+        """统一按平台账号识别主体，并标记宿主包装出来的平台事件。"""
         raw = event.message_obj
         group_id = str(event.get_group_id() or "") if event.get_group_id() else ""
         platform = str(event.get_platform_id() or "")
@@ -41,23 +41,19 @@ class EventAdapter:
             if isinstance(author, dict)
             else getattr(author, "id", None)
         )
-        subject = (
-            f"user:{author_id}"
-            if author_id
-            else (
-                f"member:{group_id}:{sender}"
-                if group_id and sender
-                else f"user:{sender}"
-                if sender
-                else ""
-            )
-        )
+        account = str(author_id or sender or "")
+        subject = f"user:{account}" if account else ""
         parts = event.get_messages()
         text = "".join(part.text for part in parts if isinstance(part, Plain))
         if not text.strip() and any(isinstance(part, Face) for part in parts):
             text = "◉"
         if not text and not parts:
             text = event.message_str or ""
+        name = str(event.get_sender_name() or "")
+        observed = is_platform_event(external, sender, name, text, parts) or (
+            # 只有戳一戳组件、没有正文的通知不是聊天消息。
+            bool(parts) and not text and all(isinstance(part, Poke) for part in parts)
+        )
         mentions = {str(part.qq) for part in parts if isinstance(part, At)}
         replies = {
             str(part.sender_id)
@@ -99,7 +95,7 @@ class EventAdapter:
             text=text.strip()[:200],
             at=min(stamp, time()) if reliable else time(),
             group=bool(group_id),
-            display_name=str(event.get_sender_name() or ""),
+            display_name=name,
             target=other,
             own=bool(self_id and (sender == self_id or str(author_id) == self_id)),
             synthetic=not reliable,
@@ -107,6 +103,7 @@ class EventAdapter:
             group_name=str(
                 getattr(getattr(raw, "group", None), "group_name", "") or ""
             )[:120],
+            platform_event=observed,
         ), bool(self_id and self_id in targets)
 
     async def _persona(self, event, cfg):
@@ -160,6 +157,10 @@ class EventAdapter:
         candidate = {message.session, f"{message.platform}/{message.session}"}
         if subject and message.subject:
             candidate |= {message.subject, f"{message.platform}/{message.subject}"}
+            # 升级前的群成员键仍参与匹配，避免已有名单失效。
+            if message.group and message.subject.startswith("user:"):
+                member = f"member:{message.session.removeprefix('group:')}"
+                candidate.add(f"{member}:{message.subject.removeprefix('user:')}")
         return any(item in candidate for item in choices if isinstance(item, str))
 
     def _wake_names(self, persona):

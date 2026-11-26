@@ -27,6 +27,8 @@ class InboundService:
                 not message.group and not event.is_private_chat()
             ):
                 return
+            if message.platform_event:
+                return
             if message.message_id:
                 key = message.platform, message.session, message.message_id
                 if key in self.processing:

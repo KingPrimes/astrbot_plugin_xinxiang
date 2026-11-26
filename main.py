@@ -128,6 +128,13 @@ class XinxiangPlugin(Star):
         ):
             yield result
 
+    @commands.command("清理事件")
+    @filter.permission_type(filter.PermissionType.ADMIN)
+    async def purge_events(self, event: AstrMessageEvent):
+        """软删除由平台事件生成的伪主体。"""
+        async for result in self.runtime.commands.purge_events_command(event):
+            yield result
+
     @commands.command("重建好感")
     @filter.permission_type(filter.PermissionType.ADMIN)
     async def rebuild_command(self, event: AstrMessageEvent):

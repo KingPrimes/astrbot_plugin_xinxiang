@@ -248,6 +248,23 @@ class CommandService:
         )
         yield event.plain_result(result)
 
+    async def purge_events_command(self, event: AstrMessageEvent):
+        """软删除平台事件生成的伪主体，历史记录仍可通过后台查询。"""
+        actor = self._private_subject(event)
+        if actor is None or not event.is_admin():
+            yield event.plain_result("此命令仅限宿主管理员在私聊使用。")
+            return
+        found = await self.runtime.store.call(
+            self.runtime.store.privacy.event_subjects, actor.platform
+        )
+        for subject in found:
+            await self._delete_subject(actor.platform, subject, actor)
+        yield event.plain_result(
+            f"已软删除 {len(found)} 个平台事件主体。"
+            if found
+            else "没有需要清理的平台事件主体。"
+        )
+
     async def rebuild_command(self, event: AstrMessageEvent):
         if (
             not event.is_admin()

@@ -4,6 +4,7 @@ from time import time
 
 from sqlalchemy import func, select, update
 
+from ..rules import EVENT_SENDER
 from .schema import affects, attempts, records, relations, subjects, tombstones
 
 
@@ -17,6 +18,29 @@ class PrivacyRepository:
             return db.scalar(
                 select(func.coalesce(func.max(subjects.c.cutoff), 0)).where(
                     subjects.c.platform == platform
+                )
+            )
+
+    def event_subjects(self, platform):
+        """列出仍带有效记录的伪主体，供一次性清理使用。"""
+        c = subjects.c
+        live = (
+            select(records.c.id)
+            .where(
+                records.c.platform == c.platform,
+                records.c.subject == c.subject,
+                records.c.deleted_at.is_(None),
+            )
+            .exists()
+        )
+        with self.store.connection(writing=False) as db:
+            return list(
+                db.scalars(
+                    select(c.subject).where(
+                        c.platform == platform,
+                        c.subject.contains(EVENT_SENDER),
+                        live,
+                    )
                 )
             )
 

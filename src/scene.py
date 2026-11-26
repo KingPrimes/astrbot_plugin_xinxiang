@@ -24,6 +24,7 @@ class Message:
     synthetic: bool = False
     to_bot: bool = False
     group_name: str = ""
+    platform_event: bool = False
 
 
 @dataclass(frozen=True)
