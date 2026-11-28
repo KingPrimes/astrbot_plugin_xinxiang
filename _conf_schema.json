@@ -270,6 +270,35 @@
     "description": "MiniMemory 在线容量上限（MiB）",
     "default": 50
   },
+  "debounce_enabled": {
+    "type": "bool",
+    "description": "启用消息防抖",
+    "default": false
+  },
+  "debounce_model_type": {
+    "type": "string",
+    "description": "句子完整性模型",
+    "default": "small",
+    "options": [
+      "small",
+      "normal"
+    ]
+  },
+  "debounce_send_threshold": {
+    "type": "float",
+    "description": "完整性判断阈值",
+    "default": 0.8
+  },
+  "debounce_timeout_seconds": {
+    "type": "int",
+    "description": "等待续篇超时秒数",
+    "default": 10
+  },
+  "debounce_max_fragments": {
+    "type": "int",
+    "description": "单次等待最多合并的分段数",
+    "default": 6
+  },
   "affect_baseline": {
     "type": "object",
     "description": "情绪基线",

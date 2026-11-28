@@ -103,6 +103,18 @@ GROUPS = (
             "memory_max_db_mb",
         ),
     ),
+    (
+        "debounce",
+        "消息防抖",
+        "分段消息攒够一句完整话再判断是否唤醔或接话，私聊群聊均适用。",
+        (
+            "debounce_enabled",
+            "debounce_model_type",
+            "debounce_send_threshold",
+            "debounce_timeout_seconds",
+            "debounce_max_fragments",
+        ),
+    ),
 )
 
 LIMITS = {
@@ -137,6 +149,9 @@ LIMITS = {
     "memory_read_timeout_ms": (1, 1000),
     "memory_fact_ttl_days": (1, 3650),
     "memory_max_db_mb": (1, 1024),
+    "debounce_send_threshold": (0, 1),
+    "debounce_timeout_seconds": (0, 3600),
+    "debounce_max_fragments": (1, 50),
     "affect_baseline.valence": (-1, 1),
     "affect_baseline.arousal": (0, 1),
     "affect_baseline.patience": (0, 1),
@@ -205,6 +220,11 @@ HINTS = {
     "memory_read_timeout_ms": "生成回复前等待 MiniMemory 查询的最长毫秒数，超时后继续回复。",
     "memory_fact_ttl_days": "超过在线期限的记录转为归档，仍可在历史中查询。",
     "memory_max_db_mb": "按记录大小计算在线容量，超过后归档旧记录。",
+    "debounce_enabled": "开启后，看起来没说完的消息会先等待，超时或分段数达到上限后仍会按现有内容继续。",
+    "debounce_model_type": "small 速度快，normal 准确度更高；首次使用会从 ModelScope 下载模型。",
+    "debounce_send_threshold": "范围 0–1，完整概率达到该值才视为说完；越高越容易继续等待。",
+    "debounce_timeout_seconds": "等待续篇的秒数，超时后按已收到的内容继续处理。0 表示不设超时。",
+    "debounce_max_fragments": "同一等待中最多合并的分段数，超过后不再等待，直接按已合并内容继续。",
 }
 
 LABELS = {
@@ -225,4 +245,6 @@ OPTIONS = {
     "auto": "自动选择",
     "livingmemory": "使用 LivingMemory",
     "builtin": "优先使用 MiniMemory",
+    "small": "small（轻量快速）",
+    "normal": "normal（准确度更高）",
 }

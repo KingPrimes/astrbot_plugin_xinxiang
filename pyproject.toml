@@ -5,6 +5,9 @@ description = "AstrBot 心象插件"
 requires-python = ">=3.12"
 dependencies = ["SQLAlchemy>=2.0.41,<3"]
 
+[project.optional-dependencies]
+debounce = ["onnxruntime>=1.18", "transformers>=4.40", "modelscope>=1.15"]
+
 [dependency-groups]
 dev = [
     "astrbot==4.29.4",
@@ -18,6 +21,11 @@ package = false
 
 [tool.ruff]
 target-version = "py312"
+
+[tool.ruff.lint.per-file-ignores]
+# runtime fixture 复用自 test_pipeline，测试函数参数按 pytest 约定同名，
+# 对 ruff 的静态分析而言是"重定义"，实际是夹具注入，不是真的重复定义。
+"tests/test_debounce.py" = ["F811"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

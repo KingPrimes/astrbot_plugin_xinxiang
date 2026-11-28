@@ -22,35 +22,52 @@ class InboundService:
             return
         processing_key = None
         try:
-            message, mentions_bot = self.runtime.adapter._message(event)
-            if not message.platform or (
-                not message.group and not event.is_private_chat()
-            ):
+            raw, mentions_bot = self.runtime.adapter._message(event)
+            if not raw.platform or (not raw.group and not event.is_private_chat()):
                 return
-            if message.platform_event:
+            if raw.platform_event:
                 return
-            if message.message_id:
-                key = message.platform, message.session, message.message_id
+            if raw.message_id:
+                key = raw.platform, raw.session, raw.message_id
                 if key in self.processing:
                     return
                 self.processing.add(key)
                 processing_key = key
-            group_key = (message.platform, message.session)
+            group_key = (raw.platform, raw.session)
             rows = (
-                self.runtime.groups.records(group_key, message.at)
-                if message.group
-                else ()
+                self.runtime.groups.records(group_key, raw.at) if raw.group else ()
             )
             scene = (
-                self.runtime.groups.scene(group_key, message.at, message)
-                if message.group
+                self.runtime.groups.scene(group_key, raw.at, raw)
+                if raw.group
                 else Scene()
             )
-            if message.own:
-                if message.group and message.text:
-                    self.runtime.groups.add(group_key, message)
+            if raw.own:
+                if raw.group and raw.text:
+                    self.runtime.groups.add(group_key, raw)
                 return
             command = self.runtime.adapter._command(event)
+
+            # 分段消息防抖：按心象自己的真实身份键缓冲，不用宿主原始 session_id，
+            # 避免群里不同发言人被误拼成一句话。
+            fragment_key = (
+                (raw.platform, raw.session, raw.subject) if raw.subject else None
+            )
+            replay = fragment_key is not None and self.runtime.fragments.consume_replay(
+                raw.message_id
+            )
+            merged = None
+            if fragment_key is not None and not replay:
+                if (
+                    command
+                    or event.is_stopped()
+                    or not self.runtime.options.get("debounce_enabled")
+                ):
+                    self.runtime.fragments.release(fragment_key)
+                else:
+                    merged = self.runtime.fragments.absorb(fragment_key, raw)
+            message = merged if merged is not None else raw
+
             direct = bool(
                 event.is_at_or_wake_command or mentions_bot or not message.group
             )
@@ -74,12 +91,12 @@ class InboundService:
             wake = wake_decision.wake
             direct = direct or wake
             if command or event.is_stopped():
-                if message.group and self.runtime.adapter._listed(
-                    "chime_enabled_groups", message
+                if raw.group and self.runtime.adapter._listed(
+                    "chime_enabled_groups", raw
                 ):
                     await self.runtime.store.call(
                         self.runtime.store.chime.decision,
-                        message,
+                        raw,
                         {
                             "rules": RULE_VERSION,
                             "reason": "command" if command else "stopped",
@@ -89,79 +106,79 @@ class InboundService:
                         },
                     )
                 return
+            # 情绪与 mini 记忆只使用本条真实消息的原文（raw），不受分段合并影响，
+            # 避免同一句话被拆成多条时重复计入已经记过的那一段。
             delta, reasons = [0.0, 0.0, 0.0], []
-            if direct and HOSTILE.search(message.text):
-                delta = [-0.08, 0.08, -0.08]
-                reasons.append("hostility")
-            elif direct and THANKS.search(message.text):
-                delta[0] += 0.07
-                reasons.append("thanks")
-            recent = [
-                row
-                for row in rows
-                if message.subject
-                and row.subject == message.subject
-                and message.at - row.at <= 90
-            ]
-            if len(recent) == 4:
-                delta[2] -= 0.06
-                reasons.append("flood")
-            own_index = next(
-                (i for i in range(len(rows) - 1, -1, -1) if rows[i].own), -1
-            )
-            if (
-                own_index >= 0
-                and len(rows) - own_index == 3
-                and not direct
-                and not any(row.to_bot for row in rows[own_index + 1 :])
-            ):
-                delta[2] -= 0.05
-                reasons.append("unanswered")
-            if message.subject and message.message_id and persona:
-                previous = await self.runtime.store.call(
-                    self.runtime.store.state.read_state, message, persona
+            if not replay:
+                if direct and HOSTILE.search(raw.text):
+                    delta = [-0.08, 0.08, -0.08]
+                    reasons.append("hostility")
+                elif direct and THANKS.search(raw.text):
+                    delta[0] += 0.07
+                    reasons.append("thanks")
+                recent = [
+                    row
+                    for row in rows
+                    if raw.subject
+                    and row.subject == raw.subject
+                    and raw.at - row.at <= 90
+                ]
+                if len(recent) == 4:
+                    delta[2] -= 0.06
+                    reasons.append("flood")
+                own_index = next(
+                    (i for i in range(len(rows) - 1, -1, -1) if rows[i].own), -1
                 )
                 if (
-                    previous
-                    and previous["last_interaction"]
-                    and message.at - previous["last_interaction"] > 21600
+                    own_index >= 0
+                    and len(rows) - own_index == 3
+                    and not direct
+                    and not any(row.to_bot for row in rows[own_index + 1 :])
                 ):
-                    if not any(row.subject == message.subject for row in rows):
-                        delta[0] -= 0.04
-                        delta[1] += 0.05
-                        reasons.append("absence")
-            if set(reasons) & {"hostility", "flood", "unanswered", "absence"}:
-                delta = [
-                    item * self.runtime.options.get("affect_negative_gain", 1.5)
-                    for item in delta
-                ]
-            if not message.message_id or not persona:
+                    delta[2] -= 0.05
+                    reasons.append("unanswered")
+                if raw.subject and raw.message_id and persona:
+                    previous = await self.runtime.store.call(
+                        self.runtime.store.state.read_state, raw, persona
+                    )
+                    if (
+                        previous
+                        and previous["last_interaction"]
+                        and raw.at - previous["last_interaction"] > 21600
+                    ):
+                        if not any(row.subject == raw.subject for row in rows):
+                            delta[0] -= 0.04
+                            delta[1] += 0.05
+                            reasons.append("absence")
+                if set(reasons) & {"hostility", "flood", "unanswered", "absence"}:
+                    delta = [
+                        item * self.runtime.options.get("affect_negative_gain", 1.5)
+                        for item in delta
+                    ]
+            if not raw.message_id or not persona:
                 delta = [0, 0, 0]
             mini = False
-            if self.runtime.adapter._mini_enabled():
-                fact = FACT.fullmatch(message.text)
+            if not replay and self.runtime.adapter._mini_enabled():
+                fact = FACT.fullmatch(raw.text)
                 mini = f"{fact[1]}{fact[2]}" if fact else True
             state, fresh = await self.runtime.store.call(
-                self.runtime.store.state.observe, message, persona, delta, reasons, mini
+                self.runtime.store.state.observe, raw, persona, delta, reasons, mini
             )
             if (
                 state is None
                 or not fresh
-                or not self.runtime.current_generation(message, state["epoch"])
+                or not self.runtime.current_generation(raw, state["epoch"])
             ):
                 return
-            if wake:
-                event.is_at_or_wake_command = True
-                event.set_extra("xinxiang_source", wake_decision.source)
-            if message.group:
-                self.runtime.groups.add(group_key, message)
-            self.runtime.prompts.add((message.platform, message.umo), message)
+            if raw.group:
+                self.runtime.groups.add(group_key, raw)
+            self.runtime.prompts.add((raw.platform, raw.umo), raw)
             collaborative = (
                 direct
                 and sum(
                     not row.own
-                    and row.subject == message.subject
-                    and jaccard(row.text, message.text) > 0.4
+                    and row.subject == raw.subject
+                    and jaccard(row.text, raw.text) > 0.4
                     for row in rows[-8:]
                 )
                 >= 2
@@ -187,6 +204,41 @@ class InboundService:
                         state["rank"],
                         self.runtime.options.get("chime_threshold", 0.60),
                     )
+
+            # 真正会触发回复的只有三种信号：心象自己判定唤醒、宿主已经唤醒
+            # （真实 @、私聊默认皆属此类），或接话评分过了阈值——只在这三种
+            # 情况下才值得为"说完没有"额外跑一次分类器，避免普通群消息也被拦一道。
+            debounce_candidate = bool(
+                wake or event.is_at_or_wake_command or reason == "above_threshold"
+            )
+            if (
+                fragment_key is not None
+                and not replay
+                and self.runtime.options.get("debounce_enabled")
+            ):
+                if debounce_candidate:
+                    complete = await self.runtime.fragments.classify(message.text)
+                    limit = self.runtime.options.get("debounce_max_fragments", 6)
+                    if (
+                        not complete
+                        and self.runtime.fragments.count(fragment_key) < limit
+                    ):
+                        if event.is_at_or_wake_command:
+                            # 宿主已经默认唤醔（私聊或真实 @），心象要按住就必须
+                            # 主动撤销这个标志，否则宿主仍会按半句话继续回复。
+                            event.is_at_or_wake_command = False
+                        self.runtime.fragments.hold(
+                            fragment_key, message, event, state["epoch"]
+                        )
+                        return
+                    self.runtime.fragments.release(fragment_key)
+                elif merged is not None:
+                    # 合并后仍不构成候选，放弃这条已经等待中的线索。
+                    self.runtime.fragments.release(fragment_key)
+
+            if wake:
+                event.is_at_or_wake_command = True
+                event.set_extra("xinxiang_source", wake_decision.source)
             self.runtime.inbound[event] = Inbound(
                 message,
                 persona,

@@ -11,6 +11,7 @@ from astrbot.api.star import Context, StarTools
 
 from .adapter import EventAdapter
 from .commands import CommandService
+from .debounce import Fragments
 from .incoming import InboundService
 from .requests import RequestService
 from .routing import RoutingService
@@ -63,6 +64,7 @@ class Runtime:
         self.routing = RoutingService(self)
         self.requests = RequestService(self)
         self.commands = CommandService(self)
+        self.fragments = Fragments(self)
 
     async def initialize(self):
         """在 AstrBot 的插件数据目录加载状态库。数据库不可用时让宿主继续运行。"""
