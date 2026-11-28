@@ -49,20 +49,18 @@ class InboundService:
             command = self.runtime.adapter._command(event)
 
             # 分段消息防抖：按心象自己的真实身份键缓冲，不用宿主原始 session_id，
-            # 避免群里不同发言人被误拼成一句话。
+            # 避免群里不同发言人被误拼成一句话。关闭时连这点记账开销都不产生。
             fragment_key = (
-                (raw.platform, raw.session, raw.subject) if raw.subject else None
+                (raw.platform, raw.session, raw.subject)
+                if self.runtime.options.get("debounce_enabled") and raw.subject
+                else None
             )
             replay = fragment_key is not None and self.runtime.fragments.consume_replay(
                 raw.message_id
             )
             merged = None
             if fragment_key is not None and not replay:
-                if (
-                    command
-                    or event.is_stopped()
-                    or not self.runtime.options.get("debounce_enabled")
-                ):
+                if command or event.is_stopped():
                     self.runtime.fragments.release(fragment_key)
                 else:
                     merged = self.runtime.fragments.absorb(fragment_key, raw)
@@ -205,17 +203,13 @@ class InboundService:
                         self.runtime.options.get("chime_threshold", 0.60),
                     )
 
-            # 真正会触发回复的只有三种信号：心象自己判定唤醒、宿主已经唤醒
-            # （真实 @、私聊默认皆属此类），或接话评分过了阈值——只在这三种
-            # 情况下才值得为"说完没有"额外跑一次分类器，避免普通群消息也被拦一道。
-            debounce_candidate = bool(
-                wake or event.is_at_or_wake_command or reason == "above_threshold"
-            )
-            if (
-                fragment_key is not None
-                and not replay
-                and self.runtime.options.get("debounce_enabled")
-            ):
+            if fragment_key is not None and not replay:
+                # 真正会触发回复的只有三种信号：心象自己判定唤醒、宿主已经唤醒
+                # （真实 @、私聊默认皆属此类），或接话评分过了阈值——只在这三种
+                # 情况下才值得为"说完没有"额外跑一次分类器，避免普通群消息也被拦一道。
+                debounce_candidate = bool(
+                    wake or event.is_at_or_wake_command or reason == "above_threshold"
+                )
                 if debounce_candidate:
                     complete = await self.runtime.fragments.classify(message.text)
                     limit = self.runtime.options.get("debounce_max_fragments", 6)
