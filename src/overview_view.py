@@ -55,7 +55,7 @@ class OverviewView:
         store = self.runtime.store
         try:
             if store:
-                for row in await store.call(store.overview.catalog, kind, query):
+                for row in await store.read(store.overview.catalog, kind, query):
                     self._option(options, kind, row)
             if kind != "users":
                 if kind == "groups":
@@ -151,7 +151,7 @@ class OverviewView:
             return json_response({"counts": {}, "stateUnavailable": True})
         now = time()
         try:
-            result = await self.runtime.store.call(
+            result = await self.runtime.store.read(
                 self.runtime.store.overview.details, kind, platform, key, now
             )
         except (RuntimeError, OSError, sqlite3.Error):

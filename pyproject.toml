@@ -26,6 +26,8 @@ target-version = "py312"
 # runtime fixture 复用自 test_pipeline，测试函数参数按 pytest 约定同名，
 # 对 ruff 的静态分析而言是"重定义"，实际是夹具注入，不是真的重复定义。
 "tests/test_debounce.py" = ["F811"]
+"tests/test_commands.py" = ["F811"]
+"tests/test_scale_simulation.py" = ["F811"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

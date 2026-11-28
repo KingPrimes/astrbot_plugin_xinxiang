@@ -37,7 +37,7 @@ class CommandService:
                 f"{platform}/{group} {reason}"
                 for (platform, group), reason in self.runtime.blocking.items()
             )
-            for attempt in await self.runtime.store.call(
+            for attempt in await self.runtime.store.read(
                 self.runtime.store.chime.status
             ):
                 age = int(time() - attempt["reserved"])
@@ -87,7 +87,10 @@ class CommandService:
             left, right = self._period(start, end)
         except ValueError:
             return "日期请用 YYYY-MM-DD，结束日期不能早于起始日期。"
-        rows, more = await self.runtime.store.call(
+        # 管理员代查（actor 非空）要写审计记录，走写入队列；自助查询是纯读，
+        # 走独立的只读线程池，不必排在聊天写入后面。
+        executor = self.runtime.store.call if actor else self.runtime.store.read
+        rows, more = await executor(
             self.runtime.store.records.history,
             platform,
             subject,
@@ -98,9 +101,11 @@ class CommandService:
             actor,
         )
         if as_json:
+            # 管理员代查他人（actor 非空）时不暴露第三方对话原文，
+            # 和下面纯文本分支的 actor is None 判断保持一致。
             fields = {
-                "mini": ("text",),
-                "fact": ("text",),
+                "mini": () if actor is not None else ("text",),
+                "fact": () if actor is not None else ("text",),
                 "affect": ("delta", "rules"),
                 "relation": ("delta", "rules"),
                 "decision": ("reason", "score", "factors"),
@@ -254,7 +259,7 @@ class CommandService:
         if actor is None or not event.is_admin():
             yield event.plain_result("此命令仅限宿主管理员在私聊使用。")
             return
-        found = await self.runtime.store.call(
+        found = await self.runtime.store.read(
             self.runtime.store.privacy.event_subjects, actor.platform
         )
         for subject in found:
@@ -285,7 +290,7 @@ class CommandService:
             yield event.plain_result("此命令仅限宿主管理员在私聊使用。")
             return
         session = group if group.startswith("group:") else f"group:{group}"
-        rows = await self.runtime.store.call(
+        rows = await self.runtime.store.read(
             self.runtime.store.chime.shadow_report, platform, session
         )
         lines = [

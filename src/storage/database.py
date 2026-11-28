@@ -73,6 +73,11 @@ class Store:
         self.worker = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="xinxiang-db"
         )
+        # 只读查询（管理面板、历史查询）走独立线程池，依赖 WAL 的并发读快照，
+        # 不必排在聊天热路径的写入后面；所有写入仍然只走上面的单线程 worker。
+        self.readers = ThreadPoolExecutor(
+            max_workers=4, thread_name_prefix="xinxiang-db-read"
+        )
         self.pending = 0
         self.closing = False
         self.secret = b""
@@ -89,11 +94,19 @@ class Store:
         self.overview = OverviewRepository(self)
 
     async def call(self, method, *args):
+        """写入与需要强一致性的查询走单线程 worker，按提交顺序串行执行。"""
+        return await self._submit(self.worker, method, args)
+
+    async def read(self, method, *args):
+        """纯只读查询走独立线程池，可与写入及彼此并行，不排队等待聊天写入。"""
+        return await self._submit(self.readers, method, args)
+
+    async def _submit(self, executor, method, args):
         """限制排队长度。调用方取消等待时，已提交的事务仍由工作线程完成。"""
         if self.closing or self.pending >= 64:
             raise RuntimeError("Xinxiang storage queue unavailable")
         self.pending += 1
-        future = asyncio.get_running_loop().run_in_executor(self.worker, method, *args)
+        future = asyncio.get_running_loop().run_in_executor(executor, method, *args)
 
         def finished(done):
             self.pending -= 1
@@ -111,6 +124,7 @@ class Store:
         """先等待写入队列排空，再释放数据库引擎与进程锁。"""
         self.closing = True
         await asyncio.to_thread(self.worker.shutdown, wait=True)
+        await asyncio.to_thread(self.readers.shutdown, wait=True)
         self.state_engine.dispose()
         self.ledger_engine.dispose()
         if self.lease is not None:

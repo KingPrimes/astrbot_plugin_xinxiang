@@ -67,7 +67,9 @@ class RelationshipRepository:
             else 0
         )
         effective = clamp(base + offset, 0, 100)
-        rank = tier(effective, previous[2]) if previous else global_rank
+        # 会话首次出现按当前分值直接定位，不继承全局滞后带（可能因为另一个
+        # 会话早已把档位抬高/压低）；之后同一会话才按自己的滞后带调整。
+        rank = tier(effective, previous[2]) if previous else tier(effective)
         return base, bond, offset, effective, rank, global_rank
 
     def complete(self, message, persona, epoch, gain, trust, refusal, collaborative):
