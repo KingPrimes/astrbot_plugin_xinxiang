@@ -4,7 +4,7 @@ import asyncio
 from datetime import datetime
 from time import time
 
-from astrbot.api.message_components import At, Face, Plain, Poke, Reply
+from astrbot.api.message_components import At, ButtonInteraction, Face, Plain, Poke, Reply
 from astrbot.core.star.filter.command import CommandFilter
 from astrbot.core.star.filter.command_group import CommandGroupFilter
 
@@ -51,8 +51,12 @@ class EventAdapter:
             text = event.message_str or ""
         name = str(event.get_sender_name() or "")
         observed = is_platform_event(external, sender, name, text, parts) or (
-            # 只有戳一戳组件、没有正文的通知不是聊天消息。
-            bool(parts) and not text and all(isinstance(part, Poke) for part in parts)
+            # 戳一戳和跨平台按钮回调都是 UI 交互、没有正文的通知，不是聊天消息。
+            # lark/dingtalk/kook/slack/wecom/wecom_ai_bot/line/satori 等平台的
+            # 按钮点击都会生成只含 ButtonInteraction 组件的事件。
+            bool(parts)
+            and not text
+            and all(isinstance(part, (Poke, ButtonInteraction)) for part in parts)
         )
         mentions = {str(part.qq) for part in parts if isinstance(part, At)}
         replies = {
