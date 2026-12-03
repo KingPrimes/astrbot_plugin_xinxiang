@@ -34,9 +34,7 @@ class InboundService:
                 self.processing.add(key)
                 processing_key = key
             group_key = (raw.platform, raw.session)
-            rows = (
-                self.runtime.groups.records(group_key, raw.at) if raw.group else ()
-            )
+            rows = self.runtime.groups.records(group_key, raw.at) if raw.group else ()
             scene = (
                 self.runtime.groups.scene(group_key, raw.at, raw)
                 if raw.group
@@ -156,7 +154,7 @@ class InboundService:
             if not raw.message_id or not persona:
                 delta = [0, 0, 0]
             mini = False
-            if not replay and self.runtime.adapter._mini_enabled():
+            if not replay and self.runtime.adapter._mini_enabled(cfg):
                 fact = FACT.fullmatch(raw.text)
                 mini = f"{fact[1]}{fact[2]}" if fact else True
             state, fresh = await self.runtime.store.call(
@@ -269,7 +267,7 @@ class InboundService:
             sqlite3.Error,
         ) as exc:
             self.runtime.logger.warning(
-                "Xinxiang input skipped: %s", type(exc).__name__
+                "Xinxiang input skipped: %s", type(exc).__name__, exc_info=True
             )
         finally:
             if processing_key is not None:

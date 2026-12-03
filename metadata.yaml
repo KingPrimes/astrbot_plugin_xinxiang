@@ -1,6 +1,25 @@
 name: astrbot_plugin_xinxiang
 display_name: 心象
-desc: 为 AstrBot 提供会话状态和群聊接话判定。
+short_desc: 根据对话状态调整回复，并判断群聊中何时接话。
+desc: |
+  为 AstrBot 的回复提供情绪、关系和近期话题提示。
+  支持群聊接话判定、名称唤醒、分段消息防抖，以及与 LivingMemory 配合使用。
+  可在「心象管理」中调整参数并查看会话状态。
 author: 心象项目
-version: 0.1.0
-astrbot_version: ">=4.29.4"
+repo: https://github.com/KingPrimes/astrbot_plugin_xinxiang
+version: 1.0.0
+category: ai_context
+tags:
+  - 上下文注入
+  - 情绪状态
+  - 关系状态
+  - 群聊接话
+  - 名称唤醒
+  - 消息防抖
+  - LivingMemory
+astrbot_version: ">=4.30.2"
+views:
+  - name: settings
+    target: plugin_page
+    title: 心象管理
+    description: 调整心象参数，查看用户、群聊和会话状态。

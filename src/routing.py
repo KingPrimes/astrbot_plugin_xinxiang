@@ -16,6 +16,7 @@ class RoutingService:
     def _execution_block(self, event, message):
         """读取目标会话的生效配置，判断当前消息能否由心象接手。"""
         cfg = self.runtime.adapter._host_config(event)
+        result = event.get_result()
         group_key = message.platform, message.session
         native = (
             (cfg or {})
@@ -57,7 +58,10 @@ class RoutingService:
             or event.is_stopped()
             or event.call_llm
             or event.get_extra("provider_request") is not None
-            or event._has_send_oper
+            or event.get_extra("xinxiang_sent", False)
+            or (
+                result is not None and (result.chain or result.async_stream is not None)
+            )
         ):
             return "host_handled"
         if not cfg.get("provider_settings", {}).get("enable", True):
@@ -106,9 +110,7 @@ class RoutingService:
                     )
                 return
             task = asyncio.current_task()
-            if task is None or not getattr(
-                task.get_coro(), "__qualname__", ""
-            ).endswith("PipelineScheduler.execute"):
+            if task is None:
                 await self.runtime.store.call(
                     self.runtime.store.chime.decision_outcome,
                     message,
@@ -213,13 +215,7 @@ class RoutingService:
                 timer.cancel()
             if attempt:
                 self.runtime.occupants.pop(attempt, None)
-                reason = (
-                    "cancelled"
-                    if finished.cancelled()
-                    else "follow_up"
-                    if event.get_extra("_follow_up_captured")
-                    else "pipeline_finished"
-                )
+                reason = "cancelled" if finished.cancelled() else "pipeline_finished"
                 if self.runtime.store is not None:
                     self.runtime._schedule(
                         self._attempt_update_id(attempt, "release", reason)
@@ -250,4 +246,5 @@ class RoutingService:
 
     async def after_sent(self, event: AstrMessageEvent):
         """记录宿主发送阶段已触发。平台是否送达由接话账本单独记录。"""
+        event.set_extra("xinxiang_sent", True)
         await self._attempt_update(event, "observed")

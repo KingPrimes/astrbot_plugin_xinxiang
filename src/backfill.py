@@ -9,11 +9,9 @@ from time import time
 
 async def backfill_group(runtime, event, message):
     """原生处理后才补入历史。该消息已经评分，补入的数据仅供后续消息使用。"""
-    history_id = event.get_extra("_current_platform_message_history_id")
     config = runtime.adapter._host_config(event) or {}
     if (
-        not history_id
-        or config.get("platform_settings", {}).get("unique_session") is not False
+        config.get("platform_settings", {}).get("unique_session") is not False
         or not config.get("provider_ltm_settings", {}).get(
             "group_message_history_enable"
         )
@@ -42,8 +40,11 @@ async def backfill_group(runtime, event, message):
     if any(platform == message.platform for platform, _ in runtime.deleting):
         return
     older = []
+    # 宿主可能在本钩子之前写入当前消息。事件创建时间可以排除这条记录，
+    # 即使平台没有可靠时间戳，也无需读取宿主私有的历史记录 ID。
+    boundary = min(message.at, event.created_at)
     for row in rows:
-        if not row.id or row.id >= history_id or row.user_id != message.umo:
+        if not row.id or row.user_id != message.umo:
             continue
         if row.content.get("type") != "user":
             continue
@@ -53,7 +54,7 @@ async def backfill_group(runtime, event, message):
         stamp = (
             created if created.tzinfo else created.replace(tzinfo=timezone.utc)
         ).timestamp()
-        if not max(cutoff, time() - runtime.groups.idle) < stamp < message.at:
+        if not max(cutoff, time() - runtime.groups.idle) < stamp < boundary:
             continue
         text = "".join(
             str(item.get("text", ""))

@@ -4,12 +4,16 @@ from astrbot.api.provider import ProviderType
 
 
 def model_options(context, kind):
-    """普通模型走 Context 公共接口；决策实例从宿主决策服务的管理器读取。"""
+    """通过 Context 公共接口查询模型，仅返回元数据。"""
     empty = "使用 AstrBot 默认决策模型" if kind == "decision" else "请选择聊天模型"
     options = [{"value": "", "label": empty}]
     if kind == "decision":
-        manager = getattr(getattr(context, "decision", None), "provider_manager", None)
-        providers = getattr(manager, "decision_provider_insts", ())
+        providers = [
+            provider
+            for item in context.get_config().get("provider", [])
+            if isinstance(item, dict) and item.get("id")
+            if (provider := context.get_provider_by_id(item["id"])) is not None
+        ]
         expected = ProviderType.DECISION
     else:
         getter = getattr(context, "get_all_providers", None)

@@ -17,7 +17,9 @@ class XinxiangPlugin(Star):
     def __init__(self, context: Context, config: dict):
         super().__init__(context)
         self.runtime = Runtime(context, config, self.logger)
-        self.settings = SettingsView(config, self.runtime, self.logger)
+        self.settings = SettingsView(
+            config, self.runtime, self.logger, apply_settings=self.apply_settings
+        )
         self.settings.register(context)
         self.overview = OverviewView(self.runtime, config)
         self.overview.register(context)
@@ -27,6 +29,14 @@ class XinxiangPlugin(Star):
 
     async def terminate(self):
         await self.runtime.terminate()
+
+    async def apply_settings(self):
+        """保存配置后重建心象服务，配置视图和消息钩子共用新的运行时。"""
+        await self.runtime.terminate()
+        self.runtime = Runtime(self.context, self.settings.config, self.logger)
+        self.settings.runtime = self.runtime
+        self.overview.runtime = self.runtime
+        await self.runtime.initialize()
 
     @filter.event_message_type(filter.EventMessageType.ALL, priority=maxsize - 1)
     async def before_native(self, event: AstrMessageEvent):

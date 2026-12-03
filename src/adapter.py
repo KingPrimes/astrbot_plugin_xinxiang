@@ -4,9 +4,14 @@ import asyncio
 from datetime import datetime
 from time import time
 
-from astrbot.api.message_components import At, ButtonInteraction, Face, Plain, Poke, Reply
-from astrbot.core.star.filter.command import CommandFilter
-from astrbot.core.star.filter.command_group import CommandGroupFilter
+from astrbot.api.message_components import (
+    At,
+    ButtonInteraction,
+    Face,
+    Plain,
+    Poke,
+    Reply,
+)
 
 from .rules import called_name, is_platform_event, normalize_text
 from .scene import Message
@@ -111,36 +116,18 @@ class EventAdapter:
         ), bool(self_id and self_id in targets)
 
     async def _persona(self, event, cfg):
-        """优先采用宿主已经选定的人格，预评分阶段只等待短时查询。"""
-        known = event.get_extra("_trace_persona_id")
-        if known:
-            return str(known)
-        if (
-            cfg is None
-            or self.runtime.context.persona_manager is None
-            or self.runtime.context.conversation_manager is None
-        ):
+        """通过宿主公共解析接口读取当前消息生效的人格，限制查询等待时间。"""
+        if cfg is None or self.runtime.context.persona_manager is None:
             return ""
         umo = event.unified_msg_origin
         try:
             async with asyncio.timeout(0.08):
-                manager = self.runtime.context.conversation_manager
-                conversation_id = await manager.get_curr_conversation_id(umo)
-                conversation = (
-                    await manager.get_conversation(umo, conversation_id)
-                    if conversation_id
-                    else None
-                )
                 (
                     persona,
                     *_,
                 ) = await self.runtime.context.persona_manager.resolve_selected_persona(
                     umo=umo,
-                    conversation_persona_id=conversation.persona_id
-                    if conversation
-                    else None,
                     platform_name=event.get_platform_name(),
-                    provider_settings=cfg.get("provider_settings", {}),
                 )
                 return str(persona or "")
         except (TimeoutError, AttributeError, ValueError, KeyError):
@@ -150,11 +137,8 @@ class EventAdapter:
     def _command(event):
         if (event.message_str or "").lstrip().startswith("/"):
             return True
-        return any(
-            isinstance(item, (CommandFilter, CommandGroupFilter))
-            for handler in event.get_extra("activated_handlers", []) or []
-            for item in handler.event_filters
-        )
+        # 宿主命令匹配后公开保存的参数映射，参数为空的命令也有处理器键。
+        return bool(event.get_extra("handlers_parsed_params", {}))
 
     def _listed(self, option, message, *, subject=False):
         choices = self.runtime.options.get(option) or []
@@ -219,14 +203,23 @@ class EventAdapter:
         limit.append((now, message.message_id))
         return True
 
-    def _mini_enabled(self):
-        """由宿主注册状态判断 LivingMemory 是否接管记忆。"""
+    def _mini_enabled(self, cfg):
+        """仅在当前会话未启用 LivingMemory 时回退到 MiniMemory。"""
         if self.runtime.options.get("memory_provider", "auto") == "livingmemory":
             return False
         try:
             other = self.runtime.context.get_registered_star(
                 "astrbot_plugin_livingmemory"
             )
-            return other is None or not other.activated
         except (AttributeError, LookupError):
             return False
+        if other is None or not other.activated:
+            return True
+        if cfg is None:
+            return False
+        if other.name in (cfg.get("disabled_plugins") or []):
+            return True
+        enabled = cfg.get("plugin_set", ["*"])
+        if not isinstance(enabled, list):
+            return False
+        return "*" not in enabled and other.name not in enabled

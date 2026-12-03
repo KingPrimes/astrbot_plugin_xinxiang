@@ -3,8 +3,7 @@
 /.astrbot-local/
 /data/
 /plan/
-/tests/astrbot_plugin_xinxiang/
-/tests/astrbot_plugin_livingmemory/
+/tests
 /.pytest-*-tmp/
 __pycache__/
 *.py[cod]

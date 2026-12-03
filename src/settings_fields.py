@@ -216,7 +216,7 @@ HINTS = {
     "affinity_cold_start_turns": "用户至少完成多少轮互动后，才把关系信息提供给模型。",
     "affinity_session_offset": "允许同一用户在不同群或会话内有不同的局部好感。",
     "affinity_session_offset_limit": "会话好感可高于或低于用户基础好感的最大分差。",
-    "memory_provider": "LivingMemory 已启用时由它负责召回，心象不会同时使用 MiniMemory。",
+    "memory_provider": "当前会话启用 LivingMemory 时由它负责召回；自动和 MiniMemory 模式只在当前会话未启用 LivingMemory 时使用本地记忆。",
     "memory_read_timeout_ms": "生成回复前等待 MiniMemory 查询的最长毫秒数，超时后继续回复。",
     "memory_fact_ttl_days": "超过在线期限的记录转为归档，仍可在历史中查询。",
     "memory_max_db_mb": "按记录大小计算在线容量，超过后归档旧记录。",

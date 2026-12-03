@@ -280,7 +280,7 @@ wheels = [
 
 [[package]]
 name = "astrbot"
-version = "4.29.4"
+version = "4.30.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiocqhttp" },
@@ -330,6 +330,7 @@ dependencies = [
     { name = "python-ripgrep", marker = "python_full_version < '3.14'" },
     { name = "python-socks" },
     { name = "python-telegram-bot" },
+    { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "qq-botpy" },
     { name = "qrcode" },
     { name = "quart", version = "0.22.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
@@ -350,9 +351,9 @@ dependencies = [
     { name = "xinference-client" },
     { name = "xlrd" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/56/03/9dcc90ad10838cbe39ea143ae61daafccc14ff075d367acf7d3706e96c97/astrbot-4.29.4.tar.gz", hash = "sha256:a5f67c86998028fcaee7c51c8d3c124e15a4ff7dc0c5d27a8f5e441a61a5b698", size = 12420983, upload-time = "2026-10-31T12:00:05.665Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/63/8d/20221a5d211f6fc119dce6c363d715d7fc9405d06770ea5fe5e68e8b9d40/astrbot-4.30.2.tar.gz", hash = "sha256:0782ded57f374157dfa21e68e3b6e612ed1357fb1a5ae55ebcd38b80f0727f0d", size = 16714427, upload-time = "2026-12-02T16:58:22.694Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b2/82/e7834f2b0f3347c2f7bef532ee7ecfea780a79df143016efd9442ab65075/astrbot-4.29.4-py3-none-any.whl", hash = "sha256:189e9b07bff6fb91fe0ebaa3e9273af6b028f190023dcc43cbbbe4d3ec00a5b5", size = 7273523, upload-time = "2026-10-31T12:00:02.467Z" },
+    { url = "https://files.pythonhosted.org/packages/70/a7/75b09d20329c99b0bdba1ca8799627fbb3fbe401d5c9e87f1feca3e4fd15/astrbot-4.30.2-py3-none-any.whl", hash = "sha256:9c7bc7d103270d4105ac2091ffbb061c173cf7f2e5b431662c25a1fee0e75982", size = 9758722, upload-time = "2026-12-02T16:58:20.223Z" },
 ]
 
 [[package]]
@@ -389,7 +390,7 @@ provides-extras = ["debounce"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "astrbot", specifier = "==4.29.4" },
+    { name = "astrbot", specifier = "==4.30.2" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "pytest-asyncio", specifier = "==1.4.1.post1" },
     { name = "ruff", specifier = "==0.15.22" },

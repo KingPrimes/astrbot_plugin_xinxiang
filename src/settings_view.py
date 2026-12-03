@@ -57,10 +57,11 @@ def _present(spec, path):
 class SettingsView:
     """给视图提供插件自身的配置，不返回宿主配置、消息或凭证。"""
 
-    def __init__(self, config, runtime, logger):
+    def __init__(self, config, runtime, logger, apply_settings=None):
         self.config = config
         self.runtime = runtime
         self.logger = logger
+        self.apply_settings = apply_settings
         self.schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
         self.groups = [
             {
@@ -117,28 +118,20 @@ class SettingsView:
         return self.runtime.context.get_registered_star(PLUGIN_NAME)
 
     async def _apply_saved_settings(self):
-        """使用宿主的单插件重载流程，并以新实例确认配置已生效。"""
-        context = self.runtime.context
-        manager = getattr(context, "_star_manager", None)
+        """由插件自身重建运行时，不访问宿主私有插件管理器。"""
         registered = self._registered()
-        # AstrBot 在找不到目标时会重载全部插件，调用前必须确认心象仍是当前实例。
         if (
             registered is not None
-            and registered.module_path
             and getattr(registered.star_cls, "settings", None) is self
-            and callable(getattr(manager, "reload", None))
+            and callable(self.apply_settings)
         ):
             try:
-                success, error = await manager.reload(PLUGIN_NAME)
-                current = self._registered()
-                active = getattr(getattr(current, "star_cls", None), "settings", None)
-                if success and active is not None and active is not self:
-                    summary = active._summary(active._values(active.config))
-                    if not summary["reloadRequired"]:
-                        return summary
+                await self.apply_settings()
+                summary = self._summary(self._values(self.config))
+                if not summary["reloadRequired"]:
+                    return summary
                 self.logger.warning(
-                    "Xinxiang settings reload did not apply: %s",
-                    error or "inactive or degraded runtime",
+                    "Xinxiang settings did not apply: inactive or degraded runtime"
                 )
             except Exception:
                 self.logger.exception("Failed to reload Xinxiang after saving settings")

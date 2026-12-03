@@ -6,8 +6,8 @@ from dataclasses import replace
 from time import time
 
 from astrbot.api.event import AstrMessageEvent
+from astrbot.api.agents import TextPart
 from astrbot.api.provider import LLMResponse, ProviderRequest
-from astrbot.core.agent.message import TextPart
 
 from .prompt import mood_text, render
 from .rules import REFUSAL, THANKS
@@ -32,7 +32,11 @@ class RequestService:
         try:
             message = replace(inbound.message, at=time())
             privacy_revision = self.runtime.privacy_revisions[message.platform]
-            persona = event.get_extra("_trace_persona_id") or inbound.persona
+            cfg = self.runtime.adapter._host_config(event)
+            persona = await self.runtime.adapter._persona(event, cfg)
+            if not persona:
+                return
+            inbound.persona = persona
             state = await self.runtime.store.call(
                 self.runtime.store.state.read_state, message, persona
             )
@@ -47,7 +51,7 @@ class RequestService:
                 else Scene()
             )
             fact = ""
-            if has_scope and self.runtime.adapter._mini_enabled():
+            if has_scope and self.runtime.adapter._mini_enabled(cfg):
                 try:
                     async with asyncio.timeout(
                         self.runtime.options.get("memory_read_timeout_ms", 50) / 1000
@@ -107,7 +111,7 @@ class RequestService:
                     "left": self.runtime.options.get("affect_lock_turns", 3),
                 }
                 self.runtime.moods[(message.platform, persona)] = locked
-            mood = current_mood + ("，还在消化刚才的情绪" if state["residual"] else "")
+            mood = current_mood + (" Still settling." if state["residual"] else "")
             block, _ = render(*args, mood=mood)
             if not block:
                 return
@@ -204,7 +208,7 @@ class RequestService:
             await self.runtime.store.call(
                 self.runtime.store.relationship.complete,
                 message,
-                event.get_extra("_trace_persona_id") or inbound.persona,
+                inbound.persona,
                 inbound.epoch,
                 gain,
                 trust,
