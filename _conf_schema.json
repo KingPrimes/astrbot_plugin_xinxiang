@@ -104,27 +104,27 @@
   },
   "chime_cooldown_global": {
     "type": "int",
-    "description": "全局冷却秒数",
+    "description": "全局冷却秒数（-1 不限，0 不设间隔）",
     "default": 60
   },
   "chime_cooldown_session": {
     "type": "int",
-    "description": "群冷却秒数",
+    "description": "群冷却秒数（-1 不限，0 不设间隔）",
     "default": 20
   },
   "chime_cooldown_user": {
     "type": "int",
-    "description": "用户冷却秒数",
+    "description": "用户冷却秒数（-1 不限，0 不设间隔）",
     "default": 120
   },
   "chime_budget_hour": {
     "type": "int",
-    "description": "每群每小时额度",
+    "description": "每群每小时额度（-1 不限，0 禁止）",
     "default": 6
   },
   "chime_budget_day": {
     "type": "int",
-    "description": "每群每日额度",
+    "description": "每群每日额度（-1 不限，0 禁止）",
     "default": 30
   },
   "chime_active_hours": {

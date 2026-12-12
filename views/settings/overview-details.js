@@ -21,6 +21,7 @@
   };
   const yes = (value) => value ? "是" : "否";
   const label = (value) => labels[value] || value || "—";
+  const limit = (value) => value === -1 ? "不限" : value === 0 ? "禁止" : value;
   const localTime = (stamp) => stamp ? new Date(stamp * 1000).toLocaleString() : "—";
 
   function node(tag, text, className) {
@@ -67,8 +68,8 @@
         ["接话目标群", yes(settings.target)], ["评分阈值", settings.threshold],
         ["接话模式", settings.shadow ? "影子试算" : settings.chime ? "允许正式接话" : "关闭"],
         ["当前阈值已校准", yes(settings.calibrated)], ["名单允许", yes(settings.whitelisted && !settings.blocked)],
-        ["本小时尝试", data.hourUsed + " / " + settings.hourLimit],
-        ["今日尝试", data.dayUsed + " / " + settings.dayLimit],
+        ["本小时尝试", data.hourUsed + " / " + limit(settings.hourLimit)],
+        ["今日尝试", data.dayUsed + " / " + limit(settings.dayLimit)],
         ["最近非点名消息", localTime(settings.nonMentionSeen)],
         ["与原生接话冲突", settings.nativeConflict || "暂无记录"],
       ]));

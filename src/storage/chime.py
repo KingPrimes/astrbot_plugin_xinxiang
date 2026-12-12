@@ -75,8 +75,9 @@ class ChimeRepository:
                 ("session", group_scope, 20),
                 ("user", user_scope, 120),
             ):
+                # 与额度一致：-1 表示不限，0 表示不设间隔，两者都不拦截。
                 cool = self.store.conf.get(f"chime_cooldown_{name}", default)
-                if cool and db.scalar(
+                if cool > 0 and db.scalar(
                     select(c.id).where(scope, c.reserved > now - cool).limit(1)
                 ):
                     return None, f"cooldown_{name}"
@@ -89,7 +90,9 @@ class ChimeRepository:
                         c.reserved.between(boundary, now),
                     )
                 )
-                if used >= self.store.conf.get(f"chime_budget_{label}", default):
+                # -1 表示不限；0 表示禁止该时段接话，其余为次数上限。
+                budget = self.store.conf.get(f"chime_budget_{label}", default)
+                if budget >= 0 and used >= budget:
                     return None, f"budget_{label}"
             attempt = uuid4().hex
             db.execute(
