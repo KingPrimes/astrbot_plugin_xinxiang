@@ -1,6 +1,7 @@
 """面向管理视图的状态汇总。查询不返回消息正文或已删除主体的资料。"""
 
 import json
+import math
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -8,6 +9,63 @@ from sqlalchemy import func, or_, select
 
 from ..rules import TIERS, time_window
 from .schema import attempts, records, relations
+
+WINDOW_SECONDS = {"24h": 86400.0, "7d": 7 * 86400.0, "all": 0.0}
+BUCKETS = 20
+DISTRIBUTION_GROUPS = 6
+
+
+def window_since(window, now):
+    """把窗口标识换算成起点时间；未知标识按默认 7 天处理。"""
+    span = WINDOW_SECONDS.get(window, WINDOW_SECONDS["7d"])
+    return 0.0 if not span else now - span
+
+
+def percentile(ordered, ratio):
+    """在已排序序列上做线性插值分位数，空序列返回 None。"""
+    if not ordered:
+        return None
+    position = (len(ordered) - 1) * ratio
+    lower, upper = math.floor(position), math.ceil(position)
+    if lower == upper:
+        return ordered[lower]
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
+
+
+def summarize(scores, threshold):
+    """样本数、均值、中位数、P90、过阈值条数与 20 档直方图。"""
+    ordered = sorted(scores)
+    count = len(ordered)
+    if not count:
+        return {
+            "count": 0,
+            "mean": None,
+            "median": None,
+            "p90": None,
+            "above": 0,
+            "aboveRatio": 0.0,
+            "bins": [],
+        }
+    buckets = [0] * BUCKETS
+    for value in ordered:
+        buckets[min(BUCKETS - 1, max(0, int(value * BUCKETS)))] += 1
+    above = sum(1 for value in ordered if value >= threshold)
+    return {
+        "count": count,
+        "mean": round(sum(ordered) / count, 4),
+        "median": round(percentile(ordered, 0.5), 4),
+        "p90": round(percentile(ordered, 0.9), 4),
+        "above": above,
+        "aboveRatio": round(above / count, 4),
+        "bins": [
+            {
+                "from": round(index / BUCKETS, 2),
+                "to": round((index + 1) / BUCKETS, 2),
+                "count": used,
+            }
+            for index, used in enumerate(buckets)
+        ],
+    }
 
 
 class OverviewRepository:
@@ -191,6 +249,109 @@ class OverviewRepository:
                     }
                 )
             return result
+
+    def distribution(self, platform, key, now, window="7d", threshold=0.40):
+        """单个群的评分分布；预热样本不可比，单独计数后排除。"""
+        c = records.c
+        score = func.json_extract(c.data, "$.score")
+        since = window_since(window, now)
+        statement = select(
+            score.label("score"),
+            func.json_extract(c.data, "$.reason").label("reason"),
+            func.json_extract(c.data, "$.source").label("source"),
+            func.json_extract(c.data, "$.coverage").label("coverage"),
+        ).where(
+            c.kind == "decision",
+            c.platform == platform,
+            c.session == key,
+            c.deleted_at.is_(None),
+            score.is_not(None),
+        )
+        if since:
+            statement = statement.where(c.at >= since)
+        with self.store.connection(writing=False) as db:
+            rows = db.execute(statement).mappings().all()
+        return self._distribution(rows, window, since, threshold)
+
+    @staticmethod
+    def _distribution(rows, window, since, threshold):
+        warmup = sum(1 for row in rows if row.coverage == "warmup")
+        kept = [row for row in rows if row.coverage != "warmup"]
+        scores = [float(row.score) for row in kept]
+        grouped = {}
+        sources = {}
+        for row, value in zip(kept, scores):
+            grouped.setdefault(row.reason or "", []).append(value)
+            name = row.source or ""
+            sources[name] = sources.get(name, 0) + 1
+        by_reason = [
+            {
+                "reason": reason,
+                "count": summary["count"],
+                "mean": summary["mean"],
+                "median": summary["median"],
+            }
+            for reason, values in grouped.items()
+            for summary in (summarize(values, threshold),)
+        ]
+        by_reason.sort(key=lambda entry: entry["count"], reverse=True)
+        return {
+            "window": window,
+            "since": since,
+            "threshold": threshold,
+            "samples": len(rows),
+            "warmup": warmup,
+            "sources": sources,
+            "byReason": by_reason,
+            **summarize(scores, threshold),
+        }
+
+    def distributions(self, now, window="7d", threshold=0.40):
+        """按样本量取前几个群的评分分布，供总览曲线对比。"""
+        c = records.c
+        score = func.json_extract(c.data, "$.score")
+        since = window_since(window, now)
+        statement = select(
+            c.platform,
+            c.session,
+            score.label("score"),
+            func.json_extract(c.data, "$.coverage").label("coverage"),
+        ).where(
+            c.kind == "decision",
+            c.session.startswith("group:"),
+            c.deleted_at.is_(None),
+            score.is_not(None),
+        )
+        if since:
+            statement = statement.where(c.at >= since)
+        with self.store.connection(writing=False) as db:
+            rows = db.execute(statement).mappings().all()
+        grouped = {}
+        for row in rows:
+            if row.coverage == "warmup":
+                continue
+            grouped.setdefault((row.platform, row.session), []).append(float(row.score))
+        groups = []
+        for (platform, session), values in grouped.items():
+            summary = summarize(values, threshold)
+            groups.append(
+                {
+                    "platform": platform,
+                    "session": session,
+                    **{
+                        field: summary[field]
+                        for field in ("count", "mean", "median", "p90", "above", "bins")
+                    },
+                }
+            )
+        groups.sort(key=lambda entry: entry["count"], reverse=True)
+        return {
+            "window": window,
+            "since": since,
+            "threshold": threshold,
+            "total": len(groups),
+            "groups": groups[:DISTRIBUTION_GROUPS],
+        }
 
     def _relationship(self, db, platform, subject, now, session):
         c = relations.c

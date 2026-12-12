@@ -12,6 +12,12 @@
   --danger: #a12133;
   --danger-bg: #fff1f3;
   --shadow: 0 14px 44px #163f4510;
+  --chart-1: #08706a;
+  --chart-2: #b45309;
+  --chart-3: #6d28d9;
+  --chart-4: #0369a1;
+  --chart-5: #9d174d;
+  --chart-6: #4d7c0f;
   font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
 }
 
@@ -29,6 +35,12 @@
   --danger: #ffb3bb;
   --danger-bg: #482733;
   --shadow: 0 14px 44px #0003;
+  --chart-1: #79ded1;
+  --chart-2: #fbbf24;
+  --chart-3: #c4b5fd;
+  --chart-4: #7dd3fc;
+  --chart-5: #f9a8d4;
+  --chart-6: #bef264;
 }
 
 * { box-sizing: border-box; }

@@ -10,7 +10,9 @@
     sessions: ["搜索会话名称或标识", "请选择一个会话"],
   };
   let kind = "groups";
+  let range = "7d";
   let selected;
+  let catalog = [];
   let requestId = 0;
   let detailId = 0;
   let debounce;
@@ -38,13 +40,25 @@
     }
     status(ui["detail-state"], "正在读取状态…");
     try {
-      const data = await bridge.apiGet("overview/detail", { kind, platform: item.platform, key: item.key });
+      const groups = kind === "groups";
+      const [data, curves] = await Promise.all([
+        bridge.apiGet("overview/detail", {
+          kind, platform: item.platform, key: item.key, window: range,
+        }),
+        groups
+          ? bridge.apiGet("overview/distributions", { window: range }).catch(() => null)
+          : null,
+      ]);
       if (id !== detailId) return;
       if (data.stateUnavailable) {
         status(ui["detail-state"], "心象未运行，暂时无法读取状态。");
         return;
       }
       status(ui["detail-state"], Object.keys(data.counts).length ? "" : "暂时没有心象观测记录。");
+      if (groups) {
+        data.curves = curves;
+        data.catalog = catalog;
+      }
       render(ui.content, kind, data);
     } catch (error) {
       if (id === detailId) status(ui["detail-state"], error.message || "状态读取失败。", true);
@@ -58,6 +72,7 @@
       await bridge.ready();
       const data = await bridge.apiGet("overview/catalog", { kind, q: ui.search.value.trim() });
       if (id !== requestId) return;
+      catalog = data.items;
       ui.list.replaceChildren(...data.items.map((item) => {
         const button = node("button", item.name || item.key, "result");
         button.type = "button";
@@ -97,6 +112,11 @@
     debounce = setTimeout(list, 180);
   });
   ui.refresh.addEventListener("click", () => { if (selected) detail(selected); });
+  ui.content.addEventListener("window-change", (event) => {
+    if (!event.detail || event.detail === range) return;
+    range = event.detail;
+    if (selected) detail(selected);
+  });
   ui["overview-panel"].addEventListener("overview-open", () => {
     if (bridge) list();
     else status(ui["list-state"], "请从 AstrBot 插件详情打开此页面。", true);

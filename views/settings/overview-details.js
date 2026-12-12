@@ -31,14 +31,171 @@
     return item;
   }
 
-  function metrics(target, rows) {
-    const group = node("dl", null, "metrics");
+  function metricList(rows, className = "metrics") {
+    const group = node("dl", undefined, className);
     for (const [title, value] of rows) {
-      const item = node("div", null, "metric");
+      const item = node("div", undefined, "metric");
       item.append(node("dt", title), node("dd", value ?? "—"));
       group.append(item);
     }
-    target.append(group);
+    return group;
+  }
+
+  function metrics(target, rows) {
+    target.append(metricList(rows));
+  }
+
+  const RANGES = [["24h", "24 小时"], ["7d", "7 天"], ["all", "全部"]];
+  const fixed = (value, digits = 3) => value == null ? "—" : value.toFixed(digits);
+  const percent = (value) => value == null ? "—" : (value * 100).toFixed(1) + "%";
+
+  function rangeSwitch(current) {
+    const nav = node("div", undefined, "section-nav section-nav--compact range");
+    for (const [value, text] of RANGES) {
+      const button = node("button", text);
+      button.type = "button";
+      if (value === current) button.setAttribute("aria-current", "true");
+      button.addEventListener("click", () => nav.dispatchEvent(
+        new CustomEvent("window-change", { detail: value, bubbles: true }),
+      ));
+      nav.append(button);
+    }
+    return nav;
+  }
+
+  function histogram(data) {
+    const shell = node("div", undefined, "histogram-shell");
+    const chart = node("div", undefined, "histogram");
+    const peak = Math.max(1, ...data.bins.map((bin) => bin.count));
+    for (const bin of data.bins) {
+      const bar = node("div", undefined, "histogram-bar");
+      bar.style.height = (bin.count / peak) * 100 + "%";
+      bar.title = bin.from.toFixed(2) + "–" + bin.to.toFixed(2) + "：" + bin.count + " 条";
+      if (!bin.count) bar.dataset.empty = "true";
+      if (bin.from <= data.threshold && data.threshold < bin.to) bar.dataset.threshold = "true";
+      chart.append(bar);
+    }
+    const marker = node("div", undefined, "histogram-marker");
+    marker.style.left = (data.threshold * 100).toFixed(2) + "%";
+    marker.title = "当前阈值 " + fixed(data.threshold, 2);
+    marker.append(node("span", fixed(data.threshold, 2)));
+    chart.append(marker);
+    const axis = node("div", undefined, "histogram-axis");
+    axis.append(node("span", "0.00"), node("span", fixed(data.threshold, 2) + " 阈值"), node("span", "1.00"));
+    shell.append(chart, axis);
+    return shell;
+  }
+
+  function distribution(target, data) {
+    if (!data) return;
+    const section = node("section", undefined, "distribution");
+    const head = node("div", undefined, "chart-head");
+    head.append(node("h3", "评分分布"));
+    head.append(rangeSwitch(data.window));
+    section.append(head);
+    section.append(metricList([
+      ["有效样本", data.count ?? 0],
+      ["平均分", fixed(data.mean)],
+      ["中位数", fixed(data.median)],
+      ["P90", fixed(data.p90)],
+      ["过阈值", (data.above ?? 0) + " 条 · " + percent(data.aboveRatio)],
+    ], "metrics compact"));
+    if (data.count) {
+      section.append(histogram(data));
+    } else {
+      section.append(node("p", "当前窗口没有可比较的样本；预热阶段样本不可比，已单独排除。", "hint"));
+    }
+    const notes = [];
+    if (data.warmup) notes.push("已排除 " + data.warmup + " 条预热样本");
+    if (data.sources) {
+      notes.push("来源 " + Object.entries(data.sources)
+        .map(([name, count]) => (name || "未知") + " " + count).join(" / "));
+    }
+    if (notes.length) section.append(node("p", notes.join("；"), "hint"));
+    table(section, "按原因分组", ["原因", "条数", "平均", "中位数"],
+      data.byReason?.map((item) => [
+        label(item.reason), item.count, fixed(item.mean), fixed(item.median),
+      ]));
+    target.append(section);
+  }
+
+  const SVG = "http://www.w3.org/2000/svg";
+
+  function svgNode(tag, attributes) {
+    const item = document.createElementNS(SVG, tag);
+    for (const [key, value] of Object.entries(attributes)) item.setAttribute(key, value);
+    return item;
+  }
+
+  function curves(target, data, catalog) {
+    if (!data?.groups?.length) return;
+    const section = node("section", undefined, "distribution");
+    const head = node("div", undefined, "chart-head");
+    head.append(node("h3", "各群评分分布"));
+    head.append(node("span", data.groups.length + " / " + (data.total || data.groups.length) + " 个群", "hint"));
+    section.append(head);
+    const width = 620;
+    const height = 200;
+    const padX = 30;
+    const padY = 20;
+    const buckets = data.groups[0].bins.length || 20;
+    const peak = Math.max(1, ...data.groups.flatMap(
+      (group) => group.bins.map((bin) => bin.count),
+    ));
+    const x = (index) => padX + ((index + 0.5) / buckets) * (width - padX * 2);
+    const y = (count) => height - padY - (count / peak) * (height - padY * 2);
+    const svg = svgNode("svg", {
+      viewBox: "0 0 " + width + " " + height,
+      role: "img",
+      "aria-label": "各群评分分布对比曲线",
+    });
+    for (let step = 0; step <= 4; step += 1) {
+      const value = (peak * step) / 4;
+      svg.append(svgNode("line", {
+        x1: padX, x2: width - padX, y1: y(value), y2: y(value), class: "grid-line",
+      }));
+      const tick = svgNode("text", {
+        x: padX - 6, y: y(value) + 4, class: "axis-text", "text-anchor": "end",
+      });
+      tick.textContent = Math.round(value);
+      svg.append(tick);
+    }
+    const thresholdX = padX + data.threshold * (width - padX * 2);
+    svg.append(svgNode("line", {
+      x1: thresholdX, x2: thresholdX, y1: padY, y2: height - padY, class: "threshold-line",
+    }));
+    const thresholdTick = svgNode("text", {
+      x: thresholdX, y: padY - 6, class: "axis-text", "text-anchor": "middle",
+    });
+    thresholdTick.textContent = "阈值 " + fixed(data.threshold, 2);
+    svg.append(thresholdTick);
+    data.groups.forEach((group, index) => {
+      const points = group.bins
+        .map((bin, position) => x(position) + "," + y(bin.count)).join(" ");
+      svg.append(svgNode("polyline", {
+        points, class: "curve", stroke: "var(--chart-" + ((index % 6) + 1) + ")",
+      }));
+    });
+    const shell = node("div", undefined, "chart");
+    shell.append(svg);
+    section.append(shell);
+    const legend = node("div", undefined, "chart-legend");
+    data.groups.forEach((group, index) => {
+      const known = catalog?.find(
+        (entry) => entry.value === group.platform + "/" + group.session,
+      );
+      const item = node("span");
+      const swatch = node("i", undefined, "chart-swatch");
+      swatch.style.background = "var(--chart-" + ((index % 6) + 1) + ")";
+      item.append(
+        swatch,
+        node("b", known?.name || group.session),
+        node("em", group.count + " 条 · 均 " + fixed(group.mean) + " · P90 " + fixed(group.p90)),
+      );
+      legend.append(item);
+    });
+    section.append(legend);
+    target.append(section);
   }
 
   function table(target, title, columns, rows) {
@@ -67,12 +224,16 @@
         ["窗口已就绪", yes(data.window?.ready)], ["名称唤醒", yes(settings.wake)],
         ["接话目标群", yes(settings.target)], ["评分阈值", settings.threshold],
         ["接话模式", settings.shadow ? "影子试算" : settings.chime ? "允许正式接话" : "关闭"],
-        ["当前阈值已校准", yes(settings.calibrated)], ["名单允许", yes(settings.whitelisted && !settings.blocked)],
+        ["当前阈值已校准", (settings.calibrated ? "是" : "否") + " · "
+          + (settings.ruleVersion || "—") + "@" + Number(settings.threshold).toFixed(3)],
+        ["名单允许", yes(settings.whitelisted && !settings.blocked)],
         ["本小时尝试", data.hourUsed + " / " + limit(settings.hourLimit)],
         ["今日尝试", data.dayUsed + " / " + limit(settings.dayLimit)],
         ["最近非点名消息", localTime(settings.nonMentionSeen)],
         ["与原生接话冲突", settings.nativeConflict || "暂无记录"],
       ]));
+      distribution(target, data.distribution);
+      curves(target, data.curves, data.catalog);
     } else if (kind === "users") {
       metrics(target, shared.concat([["已完成互动", data.completedTurns ?? "暂无关系记录"]]));
       table(target, "用户关系", ["范围", "好感", "信任", "会话偏移", "有效好感", "档位"],

@@ -37,6 +37,17 @@ class OverviewView:
         context.register_web_api(
             f"/{PLUGIN_NAME}/overview/detail", self.detail, ["GET"], "查阅心象状态明细"
         )
+        context.register_web_api(
+            f"/{PLUGIN_NAME}/overview/distributions",
+            self.distributions,
+            ["GET"],
+            "查阅各群评分分布",
+        )
+
+    @staticmethod
+    def _window():
+        window = request.query.get("window", "7d")
+        return window if window in ("24h", "7d", "all") else "7d"
 
     def _params(self):
         kind = request.query.get("kind", "")
@@ -158,6 +169,18 @@ class OverviewView:
             return error_response("心象状态暂时无法读取。", status_code=503)
         if kind == "groups":
             result["settings"] = self._group_state(platform, key)
+            threshold = self.runtime.options.get("chime_threshold", 0.40)
+            try:
+                result["distribution"] = await self.runtime.store.read(
+                    self.runtime.store.overview.distribution,
+                    platform,
+                    key,
+                    now,
+                    self._window(),
+                    threshold,
+                )
+            except (RuntimeError, OSError, sqlite3.Error):
+                result["distribution"] = None
             result["knownGroup"] = bool(
                 result["counts"] or self.runtime.coverage.get((platform, key))
             )
@@ -170,6 +193,24 @@ class OverviewView:
             result["settings"] = self._group_state(platform, result["session"])
         return json_response(result)
 
+    async def distributions(self):
+        if DEMO_MODE:
+            return error_response("演示实例不展示用户和会话数据。", status_code=403)
+        if not self.runtime.store:
+            return json_response({"groups": []})
+        threshold = self.runtime.options.get("chime_threshold", 0.40)
+        try:
+            return json_response(
+                await self.runtime.store.read(
+                    self.runtime.store.overview.distributions,
+                    time(),
+                    self._window(),
+                    threshold,
+                )
+            )
+        except (RuntimeError, OSError, sqlite3.Error):
+            return error_response("评分分布暂时无法读取。", status_code=503)
+
     def _group_state(self, platform, key):
         opts = self.runtime.options
         full = f"{platform}/{key}"
@@ -178,7 +219,7 @@ class OverviewView:
             configured = opts.get(field, [])
             return key in configured or full in configured
 
-        threshold = opts.get("chime_threshold", 0.60)
+        threshold = opts.get("chime_threshold", 0.40)
         return {
             "wake": opts["wake_enabled"] and includes("wake_enabled_groups"),
             "target": includes("chime_enabled_groups"),
@@ -189,6 +230,8 @@ class OverviewView:
             "whitelisted": not opts.get("whitelist") or includes("whitelist"),
             "calibrated": f"{full}={RULE_VERSION}@{threshold:.3f}"
             in opts.get("chime_calibrations", []),
+            "ruleVersion": RULE_VERSION,
+            "calibrationKey": f"{full}={RULE_VERSION}@{threshold:.3f}",
             "nativeConflict": self.runtime.blocking.get((platform, key)),
             "nonMentionSeen": self.runtime.coverage.get((platform, key)),
             "hourLimit": opts.get("chime_budget_hour", 6),
