@@ -53,7 +53,10 @@ class AffectRepository:
     ):
         """在调用方的事务中写事件及投影，消息重放不会重复累加。"""
         current = self.affect_row(db, message.platform, persona)
-        values = self.affect_values(current, message.at)
+        # updated 允许为空（历史行），乱序消息也不应把投影的时间轴往回拨。
+        stamped = current["updated"] or message.at if current else message.at
+        effective_at = max(message.at, stamped)
+        values = self.affect_values(current, effective_at)
         if (
             not persona
             or not any(delta)
@@ -62,9 +65,10 @@ class AffectRepository:
         ):
             return
         limit = self.store.conf.get("affect_max_delta_per_turn", 0.15)
+        clamped_delta = tuple(clamp(change, -limit, limit) for change in delta)
         updated = tuple(
-            clamp(value + clamp(change, -limit, limit), -1 if i == 0 else 0, 1)
-            for i, (value, change) in enumerate(zip(values, delta))
+            clamp(value + change, -1 if i == 0 else 0, 1)
+            for i, (value, change) in enumerate(zip(values, clamped_delta))
         )
         applied = tuple(new - old for new, old in zip(updated, values))
         if not self.store.append(
@@ -84,7 +88,8 @@ class AffectRepository:
         residual, remaining = (
             (current["residual"], current["remaining"]) if current else (None, 0)
         )
-        if max(map(abs, applied)) >= 0.12 - 1e-9:
+        # 使用限幅后的意图增量而非贴边截断后的 applied，避免极端情绪在边界处无法触发余温。
+        if max(map(abs, clamped_delta)) >= 0.12 - 1e-9:
             residual, remaining = (
                 uuid4().hex,
                 self.store.conf.get("affect_residual_turns", 3),
@@ -96,7 +101,7 @@ class AffectRepository:
             "v": valence,
             "a": arousal,
             "p": patience,
-            "updated": message.at,
+            "updated": effective_at,
             "residual": residual,
             "remaining": remaining,
         }

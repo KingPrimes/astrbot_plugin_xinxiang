@@ -87,7 +87,8 @@ function render() {
   if (group.id === "chime") {
     const threshold = Number(saved.chime_threshold).toFixed(3);
     ui.fields.append(node("p", "当前评分标记：" + ruleVersion + "@" + threshold +
-      "。先完成影子试算和人工校准，再为目标群登记。", "field wide hint"));
+      "。登记到「已校准的群」的条目必须与此版本和阈值完全一致；改动阈值或升级评分版本后需重新校准。",
+      "field wide hint"));
   }
   refreshActions();
 }

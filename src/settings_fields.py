@@ -177,7 +177,7 @@ HINTS = {
     "shadow_mode": "记录判定结果，不主动发消息。建议在目标群先开启此项。",
     "chime_enabled": "正式接管仍要求宿主关闭原生随机接话、目标群的评分已校准。",
     "chime_enabled_groups": "只有选中的群会进入影子评分或主动接话。留空时没有目标群。",
-    "chime_threshold": "范围 0–1。提高阈值通常会减少主动接话；修改后需重新确认目标群评分。",
+    "chime_threshold": "范围 0–1。v3.4.3 评分尺度下建议 0.35–0.45；提高阈值通常会减少主动接话，修改后需重新确认目标群评分。",
     "chime_active_hours": "允许跨午夜。24:00 仅可作为结束时间。",
     "chime_timezone": "使用 IANA 时区，例如 Asia/Shanghai。配额按该时区结算。",
     "chime_calibrations": "只填写已通过校准的群。切换阈值或评分版本后重新校准。",

@@ -94,8 +94,8 @@
   },
   "chime_threshold": {
     "type": "float",
-    "description": "初始评分阈值",
-    "default": 0.6
+    "description": "初始评分阈值（v3.4.3 尺度下建议 0.35~0.45）",
+    "default": 0.4
   },
   "chime_stalled_after_seconds": {
     "type": "int",

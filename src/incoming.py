@@ -198,7 +198,7 @@ class InboundService:
                         state["affect"],
                         state["effective"],
                         state["rank"],
-                        self.runtime.options.get("chime_threshold", 0.60),
+                        self.runtime.options.get("chime_threshold", 0.40),
                     )
 
             if fragment_key is not None and not replay:

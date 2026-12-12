@@ -81,16 +81,17 @@ class RelationshipRepository:
             if current != epoch or message.at <= cutoff:
                 return
             old = self.read_relation(db, message, epoch)
+            effective_at = max(message.at, old.get("at") or message.at)
             base, bond, offset, _, rank, global_rank = self.relationship(old, message)
             day = time_window(
                 message.at,
                 ZoneInfo(self.store.conf["chime_timezone"]),
                 self.store.conf["chime_active_hours"],
             )[2]
-            gains = old["gains"] if old["day"] == day else [0, 0]
+            gains = (old.get("gains") or [0, 0]) if old.get("day") == day else [0, 0]
             if refusal:
                 gain = trust = -10
-            elif message.at < old["frozen"]:
+            elif message.at < (old.get("frozen") or 0):
                 gain = trust = 0
             else:
                 gain = min(
@@ -102,9 +103,22 @@ class RelationshipRepository:
                     trust,
                     max(0, self.store.conf.get("bond_gain_per_day", 2) - gains[1]),
                 )
-            offsets = old["offsets"]
+            offsets = dict(old.get("offsets") or {})
             cap = self.store.conf.get("affinity_session_offset_limit", 15)
             if self.store.conf.get("affinity_session_offset", True):
+                # 清理已随半衰期衰减归零的旧会话条目，防止 JSON 无界膨胀；
+                # 历史条目可能缺少时间戳字段，先做结构校验再计算。
+                offsets = {
+                    sess: entry
+                    for sess, entry in offsets.items()
+                    if sess == message.session
+                    or (
+                        isinstance(entry, (list, tuple))
+                        and len(entry) >= 2
+                        and abs(decay(entry[0], 0, effective_at - entry[1], 14 * 86400))
+                        >= 0.05
+                    )
+                }
                 # 偏移到上限后，多余的变动落到基础好感。
                 new_offset = clamp(offset + gain * 0.3, -cap, cap)
             else:
@@ -116,7 +130,7 @@ class RelationshipRepository:
             if self.store.conf.get("affinity_session_offset", True):
                 offsets[message.session] = [
                     new_offset,
-                    message.at,
+                    effective_at,
                     tier(clamp(new_base + new_offset, 0, 100), rank),
                 ]
             state = {
@@ -125,8 +139,8 @@ class RelationshipRepository:
                 "bond": new_bond,
                 "rank": tier(new_base, global_rank),
                 "turns": old["turns"] + 1,
-                "at": message.at,
-                "frozen": message.at + 86400 if refusal else old["frozen"],
+                "at": effective_at,
+                "frozen": effective_at + 86400 if refusal else old["frozen"],
                 "offsets": offsets,
                 "day": day,
                 "gains": [

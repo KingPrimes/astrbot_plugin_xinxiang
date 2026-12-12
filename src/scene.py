@@ -3,7 +3,7 @@
 from collections import OrderedDict, deque
 from dataclasses import dataclass
 
-from .rules import QUESTION, jaccard
+from .rules import QUESTION, jaccard, topic_overlap
 
 
 @dataclass(frozen=True)
@@ -133,7 +133,10 @@ class Windows:
         )
         directed = ready and current is not None and bool(current.target)
         sent = [row.text for row in rows if row.own][-10:]
+        # 与评分共用覆盖率尺度，阈值同步从 Jaccard 语境的 0.72 下调到 0.60：
+        # 该尺度下 0.60 已表示消息六成二元组出现在机器人发言中，且不会把
+        # 换了观点的同类讨论误判成“已经答过”。
         answered = current is not None and any(
-            jaccard(current.text, text) > 0.72 for text in sent
+            topic_overlap(current.text, text) > 0.60 for text in sent
         )
         return Scene(topic, questions, ready, directed, answered)

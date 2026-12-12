@@ -36,7 +36,7 @@ class RoutingService:
         if not self.runtime.adapter._listed("chime_enabled_groups", message):
             return "not_target"
         version = (
-            f"{RULE_VERSION}@{self.runtime.options.get('chime_threshold', 0.60):.3f}"
+            f"{RULE_VERSION}@{self.runtime.options.get('chime_threshold', 0.40):.3f}"
         )
         if (
             f"{message.platform}/{message.session}={version}"
