@@ -64,14 +64,43 @@
       clearTimeout(timer);
       timer = setTimeout(() => { firstLoad = load(); }, 180);
     });
-    select.addEventListener("change", () => { add.disabled = locked || !select.value; });
+    // 插件视图运行在无 allow-modals 的沙箱 iframe 中，confirm 会被静默忽略，
+    // 因此校准确认改为页面内二次点击，超时或改选群自动撤销。
+    const label = add.textContent;
+    let pending = "";
+    let pendingTimer;
+
+    function resetPending() {
+      clearTimeout(pendingTimer);
+      pending = "";
+      add.textContent = label;
+    }
+
+    select.addEventListener("change", () => {
+      resetPending();
+      add.disabled = locked || !select.value;
+    });
     add.addEventListener("click", () => {
       let value = select.value;
       if (!value) return;
       let lines = textarea.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
       if (field.key === "chime_calibrations") {
         const version = document.getElementById("fields").dataset.calibration;
-        if (!version || !window.confirm("确认这个群已通过当前评分阈值的人工校准？")) return;
+        if (!version) {
+          resetPending();
+          status.textContent = "还没有可用的评分标记，请先填好评分阈值并保存设置。";
+          return;
+        }
+        if (pending !== value) {
+          clearTimeout(pendingTimer);
+          pending = value;
+          add.textContent = "再次点击确认校准";
+          status.textContent =
+            "确认 " + value + " 已通过 " + version + " 的人工校准？5 秒内再点一次按钮。";
+          pendingTimer = setTimeout(resetPending, 5000);
+          return;
+        }
+        resetPending();
         lines = lines.filter((line) => !line.startsWith(value + "="));
         value += "=" + version;
       }
