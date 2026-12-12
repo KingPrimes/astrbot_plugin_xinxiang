@@ -7,7 +7,7 @@ desc: |
   可在「心象管理」中调整参数并查看会话状态。
 author: 心象项目
 repo: https://github.com/KingPrimes/astrbot_plugin_xinxiang
-version: 1.0.0
+version: 2.0.0
 category: ai_context
 tags:
   - 上下文注入
